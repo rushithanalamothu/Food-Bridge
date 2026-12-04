@@ -13,8 +13,7 @@ a {
 p {
   max-width: 720px;
 }
-.eyebrow,
-footer {
+.eyebrow {
   font-size: 0.875rem;
   color: var(--color-muted);
 }
@@ -53,6 +52,15 @@ footer {
   font-weight: 750;
   font-size: 29px;
   letter-spacing: -1.5px;
+  -webkit-tap-highlight-color: transparent;
+}
+.wordmark:focus {
+  outline: none;
+  box-shadow: none;
+}
+.wordmark:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
 }
 .wordmark .brand-dot {
   color: var(--color-leaf);
@@ -85,24 +93,14 @@ h3 {
   text-transform: uppercase;
   color: var(--color-muted);
 }
-.account-bar {
-  min-height: 67px;
-  padding: 18px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  font-size: 0.875rem;
-  color: var(--color-muted);
-  border-bottom: 1px solid var(--color-border);
-}
 .organization-form {
+  margin-top: 16px;
   padding: var(--space-card);
   border: 1px solid var(--color-border);
   max-width: 580px;
 }
 .organization-form button {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 .page-heading,
 .section-heading {
@@ -196,6 +194,26 @@ h3 {
   overflow-wrap: anywhere;
   box-shadow: var(--shadow-card);
 }
+.card-grid > .card,
+.status-board > .card {
+  margin-bottom: 0;
+}
+.card-actions {
+  margin-top: 16px;
+}
+.form-actions {
+  margin-top: 22px;
+}
+.load-more {
+  margin-top: 16px;
+}
+section > h2 {
+  margin: 34px 0 14px;
+}
+.card > h2:first-child,
+.card > .section-heading:first-child h2 {
+  margin-top: 0;
+}
 .card-heading {
   display: flex;
   align-items: center;
@@ -264,6 +282,11 @@ dd {
   margin: 12px 0;
 }
 .notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   background: var(--color-info-soft);
   border-left: 3px solid var(--color-leaf);
   padding: 16px 20px;
@@ -337,19 +360,21 @@ dd {
 }
 .hero {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 70px;
-  padding: 64px 0 55px;
+  grid-template-columns: 1.35fr 1fr;
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+  padding: 56px 0 48px;
 }
 .hero h1 {
   font-family: var(--font-body);
   font-size: clamp(36px, 4.8vw, 60px);
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1.1;
 }
 .hero em {
   color: var(--color-accent);
-  font-weight: 400;
+  font-style: italic;
+  font-weight: 500;
 }
 .hero p {
   font-size: 1rem;
@@ -361,33 +386,55 @@ dd {
 }
 .journey {
   background: var(--color-art);
-  border-radius: 40% 40% 12px 12px;
-  padding: 44px 30px 25px;
+  border: 1px solid var(--color-art-border);
+  border-radius: var(--radius-card);
+  padding: 8px 28px;
 }
 .journey > div {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--color-border);
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  column-gap: 16px;
+  row-gap: 4px;
+  align-items: start;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--color-art-border);
 }
 .journey > div:last-child {
   border: 0;
 }
 .journey span {
-  font-size: 0.875rem;
-  color: var(--color-muted);
-  margin-right: 20px;
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-art-border);
+  color: var(--color-primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  margin: 0;
 }
 .journey strong {
   font-family: var(--font-body);
-  font-size: 24px;
-  font-weight: 400;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-heading);
 }
 .journey p {
-  font-size: 0.875rem;
-  margin: 6px 0 0 36px;
+  grid-column: 2;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+  margin: 0;
 }
 .workspace-links {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--color-border);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   overflow: hidden;
@@ -396,7 +443,7 @@ dd {
   padding: 24px 20px;
   text-decoration: none;
   background: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  transition: background 150ms ease;
 }
 .workspace-links a:hover {
   background: var(--color-primary-soft);
@@ -407,11 +454,6 @@ dd {
 .workspace-links p {
   font-size: 0.875rem;
   color: var(--color-muted);
-}
-footer p {
-  max-width: 450px;
-  margin: 0;
-  font-size: 0.875rem;
 }
 @media (max-width: 800px) {
   .hero {
@@ -425,14 +467,6 @@ footer p {
   }
 }
 @media (max-width: 600px) {
-  .account-bar {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .account-bar .actions {
-    justify-content: flex-start;
-  }
   .hero {
     grid-template-columns: 1fr;
     padding: 32px 0;
@@ -441,11 +475,11 @@ footer p {
     font-size: 40px;
   }
   .journey {
-    border-radius: var(--radius-control);
-    padding: 12px 24px;
+    border-radius: var(--radius-card);
+    padding: 4px 20px;
   }
   .journey > div {
-    padding: 12px 0;
+    padding: 16px 0;
   }
   .stats-grid {
     gap: 7px;
@@ -474,27 +508,10 @@ footer p {
   .workspace-links a {
     padding: 18px;
   }
-  footer {
-    padding: 24px 20px;
-  }
   .page-heading > .fb-button {
     align-self: flex-start;
   }
 }
 #content:focus {
   outline: none;
-}
-/* The footer uses a light surface; its wordmark needs a darker accent. */
-footer {
-  background: var(--color-surface-soft);
-  gap: 20px;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  display: flex;
-  padding: 18px 30px;
-  border-top: 1px solid var(--color-border);
-  color: var(--color-muted);
-}
-footer .wordmark span {
-  color: var(--color-accent);
 }

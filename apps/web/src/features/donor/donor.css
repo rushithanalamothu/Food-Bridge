@@ -47,8 +47,17 @@
   margin-bottom: 0;
 }
 .recent-donation {
-  padding: 16px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--color-border);
+}
+.recent-donation:last-of-type {
+  border-bottom: 0;
+}
+.recent-donation .fb-button--ghost {
+  padding: 4px 0;
+  min-height: auto;
+  justify-content: flex-start;
+  text-align: left;
 }
 .recent-donation p {
   margin: 5px 0;

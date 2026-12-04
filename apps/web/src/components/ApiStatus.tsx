@@ -2,18 +2,14 @@ import { useEffect, useState } from 'react';
 import { getLiveStatus } from '../api/health';
 
 export function ApiStatus() {
-  const [message, setMessage] = useState('Checking API…');
+  const [message, setMessage] = useState('Checking service status…');
   useEffect(() => {
     const controller = new AbortController();
     void getLiveStatus(controller.signal)
-      .then((data) =>
-        setMessage(
-          `API process reachable · v${data.version}. Infrastructure readiness is checked separately.`,
-        ),
-      )
+      .then((data) => setMessage(`Service online · v${data.version}`))
       .catch(() => {
         if (!controller.signal.aborted)
-          setMessage('API unavailable. Start it with make api, or inspect the Compose logs.');
+          setMessage('Service temporarily unavailable. Try refreshing the page.');
       });
     return () => controller.abort();
   }, []);

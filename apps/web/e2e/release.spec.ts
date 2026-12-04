@@ -92,7 +92,7 @@ test('OIDC login, scoped operations, driver delivery, SMTP capture and logout', 
   await page.locator('#username').fill('tej-demo');
   await page.locator('#password').fill('foodbridge-local-only');
   await page.locator('#kc-login').click();
-  await expect(page.getByRole('button', { name: 'Sign out of FoodBridge' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await page.getByRole('link', { name: 'Donor', exact: true }).click();
   await page
     .getByLabel('Food description')
@@ -258,7 +258,7 @@ test('OIDC login, scoped operations, driver delivery, SMTP capture and logout', 
   await page.screenshot({ path: 'test-results/release-operations-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await page.getByRole('button', { name: 'Sign out of FoodBridge', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   expect((await (await page.request.get('/api/v1/auth/session')).json()).authenticated).toBe(false);
   expect(errors).toEqual([]);
@@ -355,7 +355,7 @@ test('email-first signup, resend, verified access gate and password recovery use
   const session = await (await page.request.get('/api/v1/auth/session')).json();
   expect(session.authenticated).toBe(true);
   expect(session.memberships).toEqual([]);
-  await page.getByRole('button', { name: 'Sign out of FoodBridge' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   // App logout does not erase the identity provider’s SSO cookie. Test recovery
   // as a person returning in a fresh browser without that identity session.

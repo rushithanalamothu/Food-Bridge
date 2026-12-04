@@ -15,6 +15,7 @@ import {
   StatusBadge,
   formatTime,
   ConfirmAction,
+  humanize,
   useNow,
 } from '../../components/Workspace';
 
@@ -122,8 +123,8 @@ export function DriverPage() {
                 />
               )}
               <p>
-                {food.quantity_kg} kg · {food.storage} ·{' '}
-                {food.packaging_type ?? 'Packaging unspecified'}
+                {food.quantity_kg} kg · {humanize(food.storage)} ·{' '}
+                {food.packaging_type ? humanize(food.packaging_type) : 'Packaging unspecified'}
               </p>
               <p className="address">
                 <strong>Pickup location</strong>
@@ -208,23 +209,27 @@ export function DriverPage() {
                     <p className="muted">
                       If the weight differs, contact your coordinator before collection.
                     </p>
-                    <Button
-                      type="submit"
-                      disabled={
-                        action.busy || expired || now < Date.parse(food.pickup_window.start)
-                      }
-                    >
-                      Confirm pickup
-                    </Button>
+                    <div className="actions form-actions">
+                      <Button
+                        type="submit"
+                        disabled={
+                          action.busy || expired || now < Date.parse(food.pickup_window.start)
+                        }
+                      >
+                        Confirm pickup
+                      </Button>
+                    </div>
                   </form>
-                  <ConfirmAction
-                    label="Decline assignment"
-                    danger
-                    disabled={action.busy || expired}
-                    onConfirm={() => void act(pickup, 'decline')}
-                  >
-                    Release this assignment for another driver before collecting food.
-                  </ConfirmAction>
+                  <div className="actions card-actions">
+                    <ConfirmAction
+                      label="Decline assignment"
+                      danger
+                      disabled={action.busy || expired}
+                      onConfirm={() => void act(pickup, 'decline')}
+                    >
+                      Release this assignment for another driver before collecting food.
+                    </ConfirmAction>
+                  </div>
                 </>
               )}
               {pickup.status === 'collected' && (
@@ -268,35 +273,42 @@ export function DriverPage() {
                   </a>
                 </p>
               )}
-              <Button variant="ghost" onClick={() => setHistory(food.id)}>
-                View donation history
-              </Button>
+              <div className="actions card-actions">
+                <Button variant="ghost" onClick={() => setHistory(food.id)}>
+                  View donation history
+                </Button>
+              </div>
             </article>
           );
         })}
       </div>
       {(cursor === undefined ? view.data?.next_cursor : cursor) && (
-        <Button
-          variant="secondary"
-          busy={paging}
-          onClick={async () => {
-            setPaging(true);
-            view.setError('');
-            const requestedSnapshot = view.data;
-            try {
-              const page = await getPickups(cursor === undefined ? view.data?.next_cursor : cursor);
-              if (latestSnapshot.current !== requestedSnapshot) return;
-              setExtra((old) => [...old, ...page.items]);
-              setCursor(page.next_cursor ?? null);
-            } catch (e) {
-              if (latestSnapshot.current === requestedSnapshot) view.setError((e as Error).message);
-            } finally {
-              setPaging(false);
-            }
-          }}
-        >
-          Load older assignments
-        </Button>
+        <div className="load-more">
+          <Button
+            variant="secondary"
+            busy={paging}
+            onClick={async () => {
+              setPaging(true);
+              view.setError('');
+              const requestedSnapshot = view.data;
+              try {
+                const page = await getPickups(
+                  cursor === undefined ? view.data?.next_cursor : cursor,
+                );
+                if (latestSnapshot.current !== requestedSnapshot) return;
+                setExtra((old) => [...old, ...page.items]);
+                setCursor(page.next_cursor ?? null);
+              } catch (e) {
+                if (latestSnapshot.current === requestedSnapshot)
+                  view.setError((e as Error).message);
+              } finally {
+                setPaging(false);
+              }
+            }}
+          >
+            Load older assignments
+          </Button>
+        </div>
       )}
       {history && (
         <DonationTimeline

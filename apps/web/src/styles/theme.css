@@ -42,6 +42,7 @@
   --button-color: var(--color-white);
   --button-border: var(--color-primary);
   --button-hover: var(--color-primary-hover);
+  --button-hover-border: var(--color-primary-hover);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -58,46 +59,52 @@
   line-height: 1.45;
   text-align: center;
   text-decoration: none;
+  user-select: none;
   cursor: pointer;
   box-shadow: var(--shadow-button);
   transition:
     background 150ms ease,
     border-color 150ms ease,
-    box-shadow 150ms ease;
+    box-shadow 150ms ease,
+    transform 100ms ease,
+    opacity 150ms ease;
 }
 .fb-button[data-tone='danger'] {
   --button-bg: var(--color-danger);
   --button-border: var(--color-danger);
   --button-hover: var(--color-danger-hover);
+  --button-hover-border: var(--color-danger-hover);
 }
 .fb-button--secondary {
   --button-bg: var(--color-surface);
   --button-color: var(--color-primary);
   --button-border: var(--color-border-strong);
   --button-hover: var(--color-primary-soft);
-  box-shadow: none;
+  --button-hover-border: var(--color-primary);
 }
 .fb-button--secondary[data-tone='danger'] {
   --button-bg: var(--color-surface);
   --button-color: var(--color-danger);
   --button-border: var(--color-danger);
   --button-hover: var(--color-danger-soft);
+  --button-hover-border: var(--color-danger-hover);
 }
 .fb-button--ghost {
   --button-bg: transparent;
   --button-color: var(--color-primary);
   --button-border: transparent;
   --button-hover: var(--color-primary-soft);
-  padding: 9px 10px;
+  --button-hover-border: var(--color-border);
+  padding: 9px 14px;
   box-shadow: none;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration: none;
 }
 .fb-button--ghost[data-tone='danger'] {
   --button-bg: transparent;
   --button-color: var(--color-danger);
   --button-border: transparent;
   --button-hover: var(--color-danger-soft);
+  --button-hover-border: var(--color-danger);
 }
 .fb-button--large,
 .button {
@@ -108,10 +115,17 @@
 .fb-button:hover:not(:disabled),
 .button:hover {
   background: var(--button-hover);
+  border-color: var(--button-hover-border);
+  box-shadow: 0 6px 16px #183b2c24;
+  transform: translateY(-1px);
+}
+.fb-button--ghost:hover:not(:disabled) {
+  box-shadow: 0 4px 12px #183b2c14;
 }
 .fb-button:active:not(:disabled),
 .button:active {
   box-shadow: none;
+  transform: translateY(1px) scale(0.99);
 }
 .fb-button:disabled {
   opacity: 0.55;
@@ -145,6 +159,12 @@ select:focus-visible {
   .fb-button,
   .button {
     transition: none;
+  }
+  .fb-button:hover:not(:disabled),
+  .button:hover,
+  .fb-button:active:not(:disabled),
+  .button:active {
+    transform: none;
   }
   .button-spinner {
     animation: none;
@@ -206,6 +226,10 @@ input[type='checkbox'] {
   font-weight: 400;
   font-size: 15px;
   margin: 22px 0;
+  cursor: pointer;
+}
+select {
+  cursor: pointer;
 }
 fieldset {
   border: 1px solid var(--color-border);
@@ -230,7 +254,8 @@ legend {
   color: var(--color-warning);
 }
 .notice .fb-button {
-  margin: 4px 0 0 8px;
+  margin: 0;
+  flex-shrink: 0;
 }
 .pending-feedback {
   display: flex;

@@ -29,11 +29,11 @@ test('gateway sessions use cookies, preserve organization scope and report faile
   expect(headers.authorization).toBeUndefined();
   expect(headers['x-foodbridge-role']).toBe('driver');
   expect(headers['x-organization-id']).toBeTruthy();
-  await page.getByRole('button', { name: 'Sign out of FoodBridge' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('alert')).toContainText('Sign-out could not be completed');
-  await expect(page.getByRole('button', { name: 'Sign out of FoodBridge' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   logoutFails = false;
-  await page.getByRole('button', { name: 'Sign out of FoodBridge' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Every pickup makes a difference.' })).toHaveCount(
     0,
@@ -58,8 +58,7 @@ test('gateway sign-in blocks role workspaces until authenticated', async ({ page
   const frame = await page.locator('.app-shell').boundingBox();
   expect(frame?.x).toBe(0);
   expect(frame?.width).toBe(1920);
-  const footer = await page.locator('footer').boundingBox();
-  expect(Math.round((footer?.y ?? 0) + (footer?.height ?? 0))).toBe(1080);
+  expect(Math.round(frame?.height ?? 0)).toBeGreaterThanOrEqual(1080);
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.getByRole('link', { name: 'Receiver', exact: true }).click();

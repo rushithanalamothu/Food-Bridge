@@ -174,7 +174,7 @@ export function DriverOrigin() {
               }
               required
             />
-            <div className="actions">
+            <div className="actions form-actions">
               <Button type="submit" disabled={conflict} busy={action.busy}>
                 Save starting point
               </Button>
@@ -185,17 +185,19 @@ export function DriverOrigin() {
           </fieldset>
         </form>
       )}
-      <Button
-        variant="ghost"
-        disabled={loading || action.busy}
-        onClick={() =>
-          void load().then((next) => {
-            if (next && baseline && mounted.current) setBaseline(next);
-          })
-        }
-      >
-        Reload starting point
-      </Button>
+      <div className="actions card-actions">
+        <Button
+          variant="ghost"
+          disabled={loading || action.busy}
+          onClick={() =>
+            void load().then((next) => {
+              if (next && baseline && mounted.current) setBaseline(next);
+            })
+          }
+        >
+          Reload starting point
+        </Button>
+      </div>
     </section>
   );
 }
