@@ -7,6 +7,14 @@
     "fairness": 0.15,
     "slack": 0.25
   },
+  "urgency_weights": {
+    "critical": {
+      "distance": 0.45,
+      "capacity": 0.15,
+      "fairness": 0.05,
+      "slack": 0.35
+    }
+  },
   "max_search_radius_m": 20000,
   "offer_ttl_s": 300,
   "fairness_window_days": 30,

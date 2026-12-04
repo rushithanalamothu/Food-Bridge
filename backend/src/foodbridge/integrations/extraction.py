@@ -9,7 +9,12 @@ import httpx
 from pydantic import Field, ValidationError
 
 from foodbridge.agents.intake.config import load_policy
-from foodbridge.agents.intake.extraction import extract_rules, review_issues
+from foodbridge.agents.intake.extraction import (
+    extract_explicit_mass_kg,
+    extract_rules,
+    find_source_span,
+    review_issues,
+)
 from foodbridge.domain.contracts import Contract
 from foodbridge.domain.intake import ExtractionResult, ProposedFields, ReviewIssue
 from foodbridge.integrations.ai import generate_structured, schema_for_model
@@ -67,10 +72,11 @@ def extract(
                 "Never invent weight, allergens, dietary claims, deadlines or addresses. "
                 f"Accepted input quantity units: {policy.accepted_quantity_units}. "
                 "Never infer a food weight from portions, meals or boxes. "
-                "Return exact source quotes for each populated field. [] allergens is only "
-                "allowed when explicitly declared none. Use timezone-aware timestamps. "
-                "Evidence field names must be top-level ProposedFields names, including "
-                "category. For category, quote the source food phrase supporting the "
+                "Return exact source quotes for each populated field. Leave handling_notes as "
+                "an empty string unless explicit handling instructions appear in the text. "
+                "[] allergens is only allowed when explicitly declared none. Use timezone-aware "
+                "timestamps. Evidence field names must be top-level ProposedFields names, "
+                "including category. For category, quote the source food phrase supporting the "
                 "classification, not the normalized enum name. "
                 f"Reference time in pickup timezone: {local_reference}; "
                 f"pickup timezone: {timezone}."
@@ -79,9 +85,11 @@ def extract(
             output_type=ModelProposal,
             transport=transport,
         )
-        evidence = {
-            item.field: item.quote for item in proposal.evidence if item.quote in description
-        }
+        evidence: dict[str, str] = {}
+        for item in proposal.evidence:
+            span = find_source_span(description, item.quote)
+            if span is not None:
+                evidence[item.field] = span
         issues = []
         values = proposal.fields.model_dump()
         for name, value in values.items():
@@ -95,8 +103,11 @@ def extract(
                     )
                 )
         if values["quantity_kg"] is not None:
-            normalized_weight = fallback.fields.quantity_kg
-            if normalized_weight is None or round(values["quantity_kg"], 3) != normalized_weight:
+            proposed_kg = round(values["quantity_kg"], 3)
+            quoted_kg, _ = extract_explicit_mass_kg(evidence.get("quantity_kg", ""), policy)
+            fallback_kg = fallback.fields.quantity_kg
+            accepted_weights = {w for w in (fallback_kg, quoted_kg) if w is not None}
+            if proposed_kg not in accepted_weights:
                 values["quantity_kg"] = None
                 issues.append(
                     ReviewIssue(
@@ -106,7 +117,7 @@ def extract(
                     )
                 )
             else:
-                values["quantity_kg"] = normalized_weight
+                values["quantity_kg"] = proposed_kg
         if values["portions"] is not None and values["portions"] != fallback.fields.portions:
             values["portions"] = None
             issues.append(

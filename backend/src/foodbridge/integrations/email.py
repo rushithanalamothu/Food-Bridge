@@ -26,6 +26,70 @@ def valid_email(value):
     return value
 
 
+TEMPLATE_COPY: dict[str, tuple[str, str, str]] = {
+    "donation.submitted.v1": (
+        "FoodBridge: donation submitted",
+        "Your donation has been confirmed and entered eligibility review.",
+        "/donor",
+    ),
+    "donation.updated.v1": (
+        "FoodBridge: donation status updated",
+        "A FoodBridge donation you follow has a status update.",
+        "/operations",
+    ),
+    "match.offered.v1": (
+        "FoodBridge: new food offer awaiting response",
+        "A new eligible food donation offer is ready for your organization to accept or decline.",
+        "/recipient",
+    ),
+    "reservation.created.v1": (
+        "FoodBridge: donation reserved",
+        "A food donation has been reserved and is being scheduled for pickup.",
+        "/recipient",
+    ),
+    "pickup.assigned.v1": (
+        "FoodBridge: new pickup assignment",
+        "A pickup has been assigned. Review and accept the assignment in your driver workspace.",
+        "/driver",
+    ),
+    "pickup.accepted.v1": (
+        "FoodBridge: driver accepted pickup",
+        "A driver has accepted the pickup assignment and is preparing to collect the donation.",
+        "/operations",
+    ),
+    "pickup.collected.v1": (
+        "FoodBridge: donation picked up",
+        "The driver has collected the donation and is en route to the receiving organization.",
+        "/recipient",
+    ),
+    "pickup.delivered.v1": (
+        "FoodBridge: donation delivered",
+        "The donation delivery has been confirmed.",
+        "/operations",
+    ),
+    "orchestrator.escalated.v1": (
+        "FoodBridge: operator review requested",
+        "Automated coordination requested operator review for a donation workflow step.",
+        "/operations",
+    ),
+}
+
+
+def render_notification(template: str, public_url: str) -> tuple[str, str]:
+    """Return privacy-safe (subject, body); never include donor text, addresses, or model output."""
+    subject, summary, path = TEMPLATE_COPY.get(
+        template,
+        (
+            "FoodBridge: donation status updated",
+            "A FoodBridge donation you follow has an update.",
+            "",
+        ),
+    )
+    link = public_url.rstrip("/") + path
+    body = f"{summary}\nSign in to view current details: {link}\nEvent: {template}\n"
+    return subject, body
+
+
 class SMTPNotifications:
     # Covers bounded SMTP connect/TLS/auth/send/quit and the worker hard limit.
     lease_seconds = 90
@@ -74,16 +138,14 @@ class SMTPNotifications:
             and destination.rsplit("@", 1)[1].lower() not in settings.smtp_allowed_domains
         ):
             raise ValueError("notification_domain_not_allowed")
+        subject, body = render_notification(template, settings.public_url)
         message = EmailMessage()
         message["From"] = valid_email(settings.smtp_sender)
         message["To"] = destination
-        message["Subject"] = "FoodBridge: donation status updated"
+        message["Subject"] = subject
         message["Message-ID"] = f"<{UUID(notification_id)}@foodbridge.notifications>"
         # Do not include donor descriptions, addresses or model text in email.
-        message.set_content(
-            f"A FoodBridge donation you follow has an update.\nEvent: {template}\n"
-            f"Sign in to view current details: {settings.public_url}\n"
-        )
+        message.set_content(body)
         factory = self.smtp_factory or (
             smtplib.SMTP_SSL if settings.smtp_security == "tls" else smtplib.SMTP
         )

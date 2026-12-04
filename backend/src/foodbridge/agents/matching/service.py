@@ -5,19 +5,30 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from geoalchemy2 import Geography
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import cast, func, select
 
 from foodbridge.agents.intake.config import load_policy
 from foodbridge.agents.intake.policy import evaluate
 from foodbridge.agents.intake.service import utcnow
 from foodbridge.agents.matching.config import load_matching_config
-from foodbridge.agents.matching.ranking import distance_only, multi_criteria
+from foodbridge.agents.matching.ranking import (
+    deterministic_explanation,
+    distance_only,
+    haversine_m,
+    multi_criteria,
+)
 from foodbridge.agents.matching.routing import FakeRouting, NoRoute
 from foodbridge.db.models import Organization, User
 from foodbridge.db.session import session_factory
 from foodbridge.db.workflow import current_driver_facts, current_profile
-from foodbridge.db.workflow_models import Assignment, Driver, RecipientState, Reservation
+from foodbridge.db.workflow_models import (
+    Assignment,
+    Driver,
+    MatchOffer,
+    RecipientState,
+    Reservation,
+)
 from foodbridge.domain.contracts import Location, MatchRecommendation, RankingEvidence
 from foodbridge.domain.errors import AppError
 from foodbridge.domain.intake import EligibilityBatch, EligibilityCandidate, RouteFacts
@@ -29,6 +40,7 @@ PROMPT_VERSION = "matching-choice-v1"
 
 class ModelChoice(BaseModel):
     selected_recipient_id: UUID
+    rationale: str | None = Field(default=None, max_length=280)
 
 
 class LiveMatching:
@@ -78,9 +90,15 @@ class LiveMatching:
             except (KeyError, TypeError, ValueError, ValidationError):
                 continue
             result.append((facts, origin))
-            if len(result) >= self.config.max_driver_routes:
-                break
-        return result
+        # Prioritize drivers closest to pickup before spending bounded road-routing calls.
+        pickup = donation.pickup_location
+        result.sort(
+            key=lambda item: (
+                haversine_m(item[1].latitude, item[1].longitude, pickup.latitude, pickup.longitude),
+                str(item[0].id),
+            )
+        )
+        return result[: self.config.max_driver_routes]
 
     def _drivers(self, origins, pickup):
         result = []
@@ -205,6 +223,37 @@ class LiveMatching:
                 ).all()
             }
 
+    def _reliability(self, cohort, now) -> dict[UUID, float]:
+        """Laplace-smoothed recent offer acceptance rate; brand-new recipients start at 1.0."""
+        ids = [row.recipient.organization_id for row in cohort]
+        if not ids:
+            return {}
+        with self.sessions() as session:
+            rows = session.execute(
+                select(
+                    MatchOffer.recipient_organization_id,
+                    MatchOffer.status,
+                    func.count(MatchOffer.id),
+                )
+                .where(
+                    MatchOffer.recipient_organization_id.in_(ids),
+                    MatchOffer.status.in_(["accepted", "declined", "expired"]),
+                    MatchOffer.created_at >= now - timedelta(days=self.config.fairness_window_days),
+                )
+                .group_by(MatchOffer.recipient_organization_id, MatchOffer.status)
+            ).all()
+        counts: dict[UUID, dict[str, int]] = {}
+        for recipient_id, status, total in rows:
+            counts.setdefault(recipient_id, {"accepted": 0, "total": 0})
+            counts[recipient_id]["total"] += int(total)
+            if status == "accepted":
+                counts[recipient_id]["accepted"] += int(total)
+        # Prior of 2 virtual accepts prevents penalizing new recipients with sparse history.
+        return {
+            recipient_id: (stat["accepted"] + 2.0) / (stat["total"] + 2.0)
+            for recipient_id, stat in counts.items()
+        }
+
     def rank(self, handoff, matching_round):
         if (
             handoff.result.policy_version != self.policy.version
@@ -221,12 +270,13 @@ class LiveMatching:
         ):
             raise AppError("stale_evaluation", "Route facts expired; reevaluate.", 409)
         provider = model = prompt_version = fallback = None
+        model_rationale: str | None = None
         if self.settings.matching_algorithm == "distance_only":
             selected = distance_only(handoff)
         else:
-            cohort = multi_criteria(
-                handoff, self.config, self._allocations(handoff.eligible_candidates, now)
-            )
+            allocations = self._allocations(handoff.eligible_candidates, now)
+            reliability = self._reliability(handoff.eligible_candidates, now)
+            cohort = multi_criteria(handoff, self.config, allocations, reliability)
             selected = cohort[0] if cohort else None
             if selected and self.settings.ai_provider != "rules":
                 provider, model, prompt_version = (
@@ -234,22 +284,41 @@ class LiveMatching:
                     self.settings.ai_model,
                     PROMPT_VERSION,
                 )
-                # Send only eligible IDs and normalized components, never donor text or locations.
+                # Send only eligible IDs and numeric trade-off metrics, never donor text/addresses.
+                decisions_by_org = {
+                    d.recipient_organization_id: d for d in handoff.result.decisions
+                }
                 shortlist = cohort[:3]
-                input_data = [
-                    {
-                        "recipient_id": str(row.candidate.recipient.organization_id),
-                        "score": row.score,
-                        "features": row.features,
-                    }
-                    for row in shortlist
-                ]
+                input_data = {
+                    "donation_urgency": handoff.result.urgency.priority,
+                    "seconds_remaining": round(handoff.result.urgency.seconds_remaining),
+                    "quantity_kg": handoff.donation.quantity_kg,
+                    "storage": handoff.donation.storage,
+                    "matching_round": matching_round,
+                    "candidates": [
+                        {
+                            "recipient_id": str(row.candidate.recipient.organization_id),
+                            "score": round(row.score, 4),
+                            "distance_m": round(row.candidate.route.distance_m, 1),
+                            "travel_time_s": round(row.candidate.route.travel_time_s, 1),
+                            "slack_s": round(
+                                decisions_by_org[row.candidate.recipient.organization_id].slack_s
+                                or 0
+                            ),
+                            "features": {k: round(v, 4) for k, v in row.features.items()},
+                        }
+                        for row in shortlist
+                    ],
+                }
                 try:
                     choice = generate_structured(
                         self.settings,
                         instructions=(
-                            "Choose one listed eligible recipient ID. Do not add IDs or infer "
-                            "food safety. Return only the requested schema."
+                            "Choose one listed eligible recipient_id balancing urgency, arrival "
+                            "slack, road travel time, capacity fit, reliability, and fairness. "
+                            "For critical urgency, prefer shorter travel time, ample slack, and "
+                            "high reliability. Return a concise one-sentence rationale referencing "
+                            "only the provided metrics. Do not invent IDs or infer food safety."
                         ),
                         user_input=json.dumps(input_data, sort_keys=True),
                         output_type=ModelChoice,
@@ -259,6 +328,8 @@ class LiveMatching:
                         for row in shortlist
                         if row.candidate.recipient.organization_id == choice.selected_recipient_id
                     )
+                    if choice.rationale and choice.rationale.strip():
+                        model_rationale = " ".join(choice.rationale.split())[:280]
                 except (StopIteration, ValueError, OSError, TimeoutError):
                     fallback = "invalid_or_unavailable_model_choice"
                 except Exception:
@@ -273,6 +344,9 @@ class LiveMatching:
         )
         if expiry <= now:
             raise AppError("stale_evaluation", "Offer window has elapsed.", 409)
+        explanation = model_rationale or deterministic_explanation(
+            selected, handoff, self.settings.matching_algorithm
+        )
         return MatchRecommendation(
             id=uuid4(),
             donation_id=handoff.donation.id,
@@ -282,12 +356,7 @@ class LiveMatching:
             distance_m=candidate.route.distance_m,
             travel_time_s=candidate.route.travel_time_s,
             offer_expires_at=expiry,
-            explanation=(
-                "Nearest eligible recipient by road distance."
-                if self.settings.matching_algorithm == "distance_only"
-                else "Eligible recipient selected from normalized distance, capacity, "
-                "recent allocation and feasible pickup slack."
-            ),
+            explanation=explanation,
             algorithm=self.settings.matching_algorithm,
             eligibility_policy_version=self.policy.version,
             ranking_config_version=self.config.version,
