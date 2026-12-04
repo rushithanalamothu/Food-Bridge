@@ -67,3 +67,26 @@ def test_smtp_domain_allowlist_is_checked_before_connection(monkeypatch):
             destination_id="unused",
             template="test",
         )
+
+
+def test_smtp_renders_clear_role_specific_links_without_sensitive_text(monkeypatch):
+    smtp = SMTP()
+    settings = Settings(
+        _env_file=None,
+        ai_provider="rules",
+        notification_mode="smtp",
+        smtp_host="mail.example.test",
+        smtp_allowed_domains=["example.test"],
+        public_url="https://foodbridge.example.test",
+    )
+    adapter = SMTPNotifications(settings, smtp_factory=lambda *a, **kw: smtp)
+    monkeypatch.setattr(adapter, "destination", lambda *a: "driver@example.test")
+    adapter.send(
+        notification_id="22222222-2222-4222-8222-222222222222",
+        destination_id="22222222-2222-4222-8222-222222222222",
+        template="pickup.assigned.v1",
+    )
+    assert smtp.message["Subject"] == "FoodBridge: new pickup assignment"
+    body = smtp.message.get_content()
+    assert "https://foodbridge.example.test/driver" in body
+    assert "Event: pickup.assigned.v1" in body

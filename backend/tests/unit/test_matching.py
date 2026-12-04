@@ -155,6 +155,7 @@ def test_distance_only_and_multicriteria_reject_ineligible_model_candidate(monke
     item = handoff()
     service = LiveMatching(Settings(ai_provider="rules"), None, clock=lambda: NOW)
     monkeypatch.setattr(service, "_allocations", lambda *_: {})
+    monkeypatch.setattr(service, "_reliability", lambda *_: {})
     service.settings.matching_algorithm = "multi_criteria"
     service.settings.ai_provider = "openai"
     service.settings.ai_model = "test-model"
@@ -207,6 +208,8 @@ def test_database_allocation_units_are_normalized_before_weighting(monkeypatch):
 
         def execute(self, query):
             sql = str(query)
+            if "matches" in sql:
+                return SimpleNamespace(all=lambda: [(identifier, "accepted", 3)])
             assert "reservations" in sql and "quantity_kg" in sql
             return SimpleNamespace(all=lambda: [(identifier, Decimal("10.000"))])
 
@@ -214,6 +217,7 @@ def test_database_allocation_units_are_normalized_before_weighting(monkeypatch):
     monkeypatch.setattr(service, "sessions", lambda: Session())
     recommendation = service.rank(item, 1)
     assert recommendation.ranking_evidence.features["fairness"] == 0.0
+    assert recommendation.ranking_evidence.features["reliability"] == 1.0
 
 
 def test_empty_and_stale_handoff_never_produce_offer():
@@ -230,3 +234,127 @@ def test_empty_and_stale_handoff_never_produce_offer():
     item.result.donation_version += 1
     with pytest.raises(AppError, match="Eligibility policy changed"):
         service.rank(item, 1)
+
+
+def test_critical_urgency_weights_and_reliability_adjust_ranking():
+    item = handoff()
+    near_org = item.eligible_candidates[0]
+    far_org = near_org.model_copy(deep=True)
+    far_org.recipient.organization_id = uuid4()
+    near_org.route.distance_m = 800
+    far_org.route.distance_m = 5200
+    near_org.recipient.available_capacity_kg_by_storage[item.donation.storage] = 20
+    far_org.recipient.available_capacity_kg_by_storage[item.donation.storage] = 20
+    item.eligible_candidates.append(far_org)
+    item.result.decisions.append(
+        item.result.decisions[0].model_copy(
+            update={"recipient_organization_id": far_org.recipient.organization_id, "slack_s": 1200}
+        )
+    )
+    item.result.decisions[0] = item.result.decisions[0].model_copy(update={"slack_s": 7200})
+
+    config = load_matching_config()
+    # Under normal urgency with heavy prior allocation on near_org, fairness can favor far_org.
+    allocations = {near_org.recipient.organization_id: 500.0}
+    item.result.urgency = item.result.urgency.model_copy(update={"priority": "normal"})
+    normal_ranked = multi_criteria(item, config, allocations)
+    assert normal_ranked[0].candidate.recipient.organization_id == far_org.recipient.organization_id
+
+    # Under critical urgency, shorter distance and greater slack outweigh 30-day fairness.
+    item.result.urgency = item.result.urgency.model_copy(update={"priority": "critical"})
+    critical_ranked = multi_criteria(item, config, allocations)
+    assert (
+        critical_ranked[0].candidate.recipient.organization_id == near_org.recipient.organization_id
+    )
+
+    # Low historical reliability deprioritizes an unresponsive recipient without excluding it.
+    unreliable_ranked = multi_criteria(
+        item,
+        config,
+        {},
+        reliability={
+            near_org.recipient.organization_id: 0.1,
+            far_org.recipient.organization_id: 1.0,
+        },
+    )
+    assert (
+        unreliable_ranked[0].candidate.recipient.organization_id
+        == far_org.recipient.organization_id
+    )
+    assert unreliable_ranked[0].features["reliability"] == 1.0
+
+
+def test_driver_prefilter_picks_closest_drivers_before_routing():
+    item = handoff()
+    service = LiveMatching(Settings(ai_provider="rules"), None, clock=lambda: NOW)
+    pickup = item.donation.pickup_location
+    # Construct 8 drivers whose UUID ordering puts far drivers ahead of nearby ones.
+    drivers = []
+    for idx in range(8):
+        far = idx < 6
+        lat = pickup.latitude + (0.25 + idx * 0.01 if far else 0.002 * (idx - 5))
+        lon = pickup.longitude
+        driver_id = uuid4()
+        drivers.append(
+            SimpleNamespace(
+                id=driver_id,
+                facts={
+                    "id": str(driver_id),
+                    "available": True,
+                    "capacity_kg": 100,
+                    "storage_types": ["chilled", "ambient"],
+                    "to_pickup_time_s": 0,
+                    "window": {
+                        "start": (NOW - timedelta(hours=1)).isoformat(),
+                        "end": (NOW + timedelta(hours=6)).isoformat(),
+                    },
+                    "routing_origin": {
+                        "address": f"Origin {idx}",
+                        "latitude": lat,
+                        "longitude": lon,
+                        "timezone": "America/Los_Angeles",
+                    },
+                    "routing_origin_observed_at": NOW.isoformat(),
+                },
+            )
+        )
+    nearest_ids = {drivers[6].id, drivers[7].id}
+
+    class FakeSession:
+        def scalars(self, _query):
+            return drivers
+
+    selected = service._driver_origins(FakeSession(), item.donation, set(), NOW)
+    assert len(selected) == service.config.max_driver_routes
+    selected_ids = {facts.id for facts, _ in selected}
+    assert nearest_ids <= selected_ids
+    assert selected[0][0].id == drivers[6].id
+
+
+def test_model_choice_rationale_populates_recommendation_explanation(monkeypatch):
+    item = handoff()
+    chosen_id = item.eligible_candidates[0].recipient.organization_id
+    service = LiveMatching(Settings(ai_provider="rules"), None, clock=lambda: NOW)
+    monkeypatch.setattr(service, "_allocations", lambda *_: {})
+    monkeypatch.setattr(service, "_reliability", lambda *_: {chosen_id: 0.9})
+    service.settings.matching_algorithm = "multi_criteria"
+    service.settings.ai_provider = "openai"
+    service.settings.ai_model = "test-model"
+    captured = {}
+
+    def fake_generate(_settings, *, instructions, user_input, output_type):
+        captured["input"] = json.loads(user_input)
+        return ModelChoice(
+            selected_recipient_id=chosen_id,
+            rationale="Selected closest eligible pantry with high reliability and ample slack.",
+        )
+
+    monkeypatch.setattr("foodbridge.agents.matching.service.generate_structured", fake_generate)
+    result = service.rank(item, 1)
+    assert result.recipient_organization_id == chosen_id
+    assert (
+        result.explanation
+        == "Selected closest eligible pantry with high reliability and ample slack."
+    )
+    assert captured["input"]["donation_urgency"] == item.result.urgency.priority
+    assert captured["input"]["candidates"][0]["features"]["reliability"] == 0.9

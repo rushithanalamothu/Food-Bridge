@@ -5,18 +5,135 @@ from datetime import datetime, timedelta
 from math import isfinite
 from zoneinfo import ZoneInfo
 
-from foodbridge.agents.intake.policy import ALLERGENS, normalize
+from foodbridge.agents.intake.policy import ALLERGENS, DIET_CONFLICTS, normalize
 from foodbridge.domain.contracts import PickupWindow
 from foodbridge.domain.intake import ExtractionResult, IntakePolicy, ProposedFields, ReviewIssue
+
+UNIT_ALIASES = {
+    "kg": "kg",
+    "kilogram": "kg",
+    "kilograms": "kg",
+    "g": "g",
+    "gram": "g",
+    "grams": "g",
+    "lb": "lb",
+    "lbs": "lb",
+    "pound": "lb",
+    "pounds": "lb",
+}
+UNIT_TO_KG = {
+    "kg": 1.0,
+    "g": 0.001,
+    "lb": 0.45359237,
+}
+MASS_PATTERN = re.compile(
+    r"(?<![\w.])(-?\s*\d+(?:\.\d+)?)\s*(kg|kilograms?|grams?|g|lbs?|pounds?)\b",
+    re.I,
+)
+EACH_MASS_PATTERN = re.compile(
+    r"(?<![\w.-])(\d+)\s*(?:x|×|trays?|crates?|cases?|bags?|packs?|boxes|box|containers?|pans?)\s*"
+    r"(?:,|of|at|x|×)?\s*(\d+(?:\.\d+)?)\s*(kg|kilograms?|grams?|g|lbs?|pounds?)"
+    r"(?:\s*(?:each|per\s+\w+))?\b",
+    re.I,
+)
+
+
+def find_source_span(description: str, quote: str) -> str | None:
+    """Locate a quote in description (exact, or case/whitespace-normalized) and return raw slice."""
+    cleaned = quote.strip()
+    if not cleaned:
+        return None
+    if cleaned in description:
+        return cleaned
+    tokens = cleaned.split()
+    if not tokens:
+        return None
+    pattern = r"\s+".join(re.escape(token) for token in tokens)
+    match = re.search(pattern, description, re.I)
+    return description[match.start() : match.end()] if match else None
+
+
+def extract_explicit_mass_kg(
+    text: str, policy: IntakePolicy | None = None
+) -> tuple[float | None, str | None]:
+    """Parse explicit mass units deterministically without inferring weight from meal counts."""
+    policy = policy or IntakePolicy()
+    # Explicit multiplicative pack weights ("3 trays, 5 kg each" or "3 x 5 kg").
+    each_matches = [
+        m
+        for m in EACH_MASS_PATTERN.finditer(text)
+        if (
+            "each" in m.group(0).lower()
+            or "per " in m.group(0).lower()
+            or "x" in m.group(0).lower()
+            or "×" in m.group(0)
+        )
+        and UNIT_ALIASES[m.group(3).lower()] in policy.accepted_quantity_units
+    ]
+    if len(each_matches) == 1:
+        m = each_matches[0]
+        count = int(m.group(1))
+        unit_mass = float(m.group(2)) * UNIT_TO_KG[UNIT_ALIASES[m.group(3).lower()]]
+        total = count * unit_mass
+        if count > 0 and isfinite(total) and 0 < round(total, 3) <= 999999999.999:
+            return round(total, 3), text[m.start() : m.end()]
+
+    matches = list(MASS_PATTERN.finditer(text))
+    if not matches:
+        return None, None
+    valid_amounts: list[tuple[float, re.Match[str]]] = []
+    for match in matches:
+        canonical_unit = UNIT_ALIASES[match.group(2).lower()]
+        if canonical_unit not in policy.accepted_quantity_units:
+            continue
+        raw = re.sub(r"\s+", "", match.group(1))
+        try:
+            amount = float(raw) * UNIT_TO_KG[canonical_unit]
+        except ValueError:
+            return None, None
+        if not isfinite(amount) or round(amount, 3) <= 0 or round(amount, 3) > 999999999.999:
+            return None, None
+        valid_amounts.append((amount, match))
+    if not valid_amounts:
+        return None, None
+    if len(valid_amounts) == 1:
+        amount, match = valid_amounts[0]
+        return round(amount, 3), text[match.start() : match.end()]
+    # Sum multiple explicit item weights when no explicit "total" summary is present.
+    if re.search(r"\btotal\b", text, re.I):
+        return None, None
+    total = sum(amount for amount, _ in valid_amounts)
+    if isfinite(total) and 0 < round(total, 3) <= 999999999.999:
+        start = valid_amounts[0][1].start()
+        end = valid_amounts[-1][1].end()
+        return round(total, 3), text[start:end]
+    return None, None
 
 
 def review_issues(fields: ProposedFields, policy: IntakePolicy | None = None) -> list[ReviewIssue]:
     policy = policy or IntakePolicy()
-    return [
+    issues = [
         ReviewIssue(field=name, code="missing", message=f"Please confirm {name.replace('_', ' ')}.")
         for name in policy.required_fields
         if getattr(fields, name) is None or getattr(fields, name) == ""
     ]
+    if fields.dietary_tags and fields.allergens:
+        normalized_allergens = {normalize(a): a for a in fields.allergens}
+        for tag in fields.dietary_tags:
+            conflicts = DIET_CONFLICTS.get(normalize(tag), set()) & set(normalized_allergens)
+            if conflicts:
+                conflict_names = ", ".join(sorted(normalized_allergens[c] for c in conflicts))
+                issues.append(
+                    ReviewIssue(
+                        field="dietary_tags",
+                        code="uncertain",
+                        message=(
+                            f"Dietary tag '{tag}' conflicts with declared allergen "
+                            f"({conflict_names}). Please verify both before confirming."
+                        ),
+                    )
+                )
+    return issues
 
 
 def _clock(hour: str, minute: str | None, meridiem: str, day: datetime) -> datetime:
@@ -45,31 +162,10 @@ def extract_rules(
     explicit_day = bool(re.search(r"\b(today|tomorrow|tonight)\b", text)) and not (
         "tomorrow" in text and re.search(r"\b(today|tonight)\b", text)
     )
-    weight = re.search(
-        r"(?<![\w.])(-?\s*\d+(?:\.\d+)?)\s*(kg|kilograms?|grams?|g|lbs?|pounds?)\b", text
-    )
-    unit_aliases = {
-        "kg": "kg",
-        "kilogram": "kg",
-        "kilograms": "kg",
-        "g": "g",
-        "gram": "g",
-        "grams": "g",
-        "lb": "lb",
-        "lbs": "lb",
-        "pound": "lb",
-        "pounds": "lb",
-    }
-    if weight and unit_aliases[weight[2]] in policy.accepted_quantity_units:
-        amount = float(re.sub(r"\s+", "", weight[1]))
-        amount *= (
-            0.001
-            if weight[2] in {"g", "gram", "grams"}
-            else (0.45359237 if weight[2] in {"lb", "lbs", "pound", "pounds"} else 1)
-        )
-        if isfinite(amount) and 0 < round(amount, 3) <= 999999999.999:
-            fields.quantity_kg = round(amount, 3)
-            evidence["quantity_kg"] = description[weight.start() : weight.end()]
+    quantity_kg, weight_evidence = extract_explicit_mass_kg(description, policy)
+    if quantity_kg is not None and weight_evidence is not None:
+        fields.quantity_kg = quantity_kg
+        evidence["quantity_kg"] = weight_evidence
     count = re.search(
         r"(?<![\w.])(-?\s*\d+)\s+(?:individually\s+boxed\s+|boxed\s+)?(meals?|portions?|servings?|boxes|box)\b",
         text,
@@ -111,11 +207,23 @@ def extract_rules(
         fields.food_name = item[1].strip()[:200]
         evidence["food_name"] = item[0].strip()
     categories = [
-        ("prepared_meals", r"\b(meals?|cooked rice|rice bowls?|boxed lunches)\b"),
-        ("bakery", r"\b(bread|pastries|bagels)\b"),
-        ("produce", r"\b(fresh vegetables|fresh fruit|produce|apples)\b"),
-        ("dairy", r"\b(milk|yogurt|cheese)\b"),
-        ("pantry", r"\b(canned|shelf.stable)\b"),
+        (
+            "prepared_meals",
+            r"\b(meals?|cooked rice|rice bowls?|boxed lunches|pasta|sandwiches?|wraps?|"
+            r"salads?|soups?|curries|curry|burritos?|tacos?|casseroles?)\b",
+        ),
+        (
+            "bakery",
+            r"\b(bread|pastries|pastry|bagels?|muffins?|croissants?|donuts?|doughnuts?|"
+            r"rolls?|buns?|loaves|loaf|cakes?)\b",
+        ),
+        (
+            "produce",
+            r"\b(fresh vegetables?|fresh produce|produce|fresh fruit|fruits?|apples?|"
+            r"bananas?|oranges?|tomatoes?|lettuce|carrots?|potatoes?|onions?|berries)\b",
+        ),
+        ("dairy", r"\b(milk|yogurt|cheese|butter|eggs?)\b"),
+        ("pantry", r"\b(canned|shelf.stable|dry goods|cereal|oats|dried beans|lentils|flour)\b"),
     ]
     found = [(category, re.search(pattern, text)) for category, pattern in categories]
     found = [(category, match) for category, match in found if match]
