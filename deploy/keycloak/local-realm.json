@@ -10,6 +10,7 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
+      "baseUrl": "http://localhost:55173/",
       "redirectUris": ["http://localhost:55173/api/v1/auth/callback"],
       "webOrigins": ["http://localhost:55173"],
       "attributes": {
@@ -57,7 +58,7 @@
   "duplicateEmailsAllowed": false,
   "registrationEmailAsUsername": false,
   "editUsernameAllowed": false,
-  "passwordPolicy": "length(12)",
+  "passwordPolicy": "length(12) and upperCase(1) and digits(1) and specialChars(1)",
   "actionTokenGeneratedByUserLifespan": 900,
   "accessCodeLifespanLogin": 1800,
   "smtpServer": {

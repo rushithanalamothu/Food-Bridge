@@ -62,6 +62,7 @@ def initialize(directory, domain, auth_domain, backend_image, web_image):
     realm["loginTheme"] = "foodbridge"
     realm["registrationAllowed"] = False
     realm["resetPasswordAllowed"] = False
+    realm["clients"][0]["baseUrl"] = f"https://{domain}/"
     realm["clients"][0]["redirectUris"] = [f"https://{domain}/api/v1/auth/callback"]
     realm["clients"][0]["webOrigins"] = [f"https://{domain}"]
     (directory / "realm.json").write_text(json.dumps(realm, indent=2) + "\n")

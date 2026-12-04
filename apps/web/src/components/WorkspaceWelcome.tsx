@@ -39,10 +39,12 @@ const workspaces = {
 
 export function WorkspaceWelcome({
   role,
+  busy = null,
   signIn,
   register,
 }: {
   role: Role;
+  busy?: 'login' | 'register' | null;
   signIn: () => void;
   register?: () => void;
 }) {
@@ -57,11 +59,23 @@ export function WorkspaceWelcome({
         <h1 id="welcome-title">{workspace.title}</h1>
         <p className="welcome-description">{workspace.description}</p>
         <div className="actions">
-          <Button size="large" className="welcome-sign-in" onClick={signIn}>
+          <Button
+            size="large"
+            className="welcome-sign-in"
+            busy={busy === 'login'}
+            disabled={busy !== null}
+            onClick={signIn}
+          >
             Sign in
           </Button>
           {register && (
-            <Button size="large" variant="secondary" onClick={register}>
+            <Button
+              size="large"
+              variant="secondary"
+              busy={busy === 'register'}
+              disabled={busy !== null}
+              onClick={register}
+            >
               Create account
             </Button>
           )}

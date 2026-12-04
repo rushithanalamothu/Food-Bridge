@@ -25,8 +25,59 @@ const manager =
       })
     : undefined;
 let callback: Promise<unknown> | undefined;
-const SessionContext = createContext({ revision: 0, actor: undefined as Actor | undefined });
-export const useSession = () => useContext(SessionContext);
+type SessionControls = {
+  revision: number;
+  actor: Actor | undefined;
+  ready: boolean;
+  serverLogin: boolean | undefined;
+  registrationEnabled: boolean;
+  accessMissing: boolean;
+  error: string;
+  org: string;
+  setOrg: (value: string) => void;
+  choices: MembershipRead[];
+  select: boolean;
+  setSelect: (updater: (value: boolean) => boolean) => void;
+  signedIn: boolean;
+  authRedirect: 'login' | 'register' | null;
+  signingOut: boolean;
+  resolvedScope: string;
+  role: Role | undefined;
+  welcome: boolean;
+  signIn: (intent?: 'login' | 'register') => Promise<void>;
+  signOut: () => Promise<void>;
+  retryAccess: () => void;
+  applyOrg: () => void;
+};
+
+const SessionContext = createContext<SessionControls>({
+  revision: 0,
+  actor: undefined,
+  ready: false,
+  serverLogin: undefined,
+  registrationEnabled: false,
+  accessMissing: false,
+  error: '',
+  org: '',
+  setOrg: () => {},
+  choices: [],
+  select: false,
+  setSelect: () => {},
+  signedIn: false,
+  authRedirect: null,
+  signingOut: false,
+  resolvedScope: '',
+  role: undefined,
+  welcome: false,
+  signIn: async () => {},
+  signOut: async () => {},
+  retryAccess: () => {},
+  applyOrg: () => {},
+});
+export const useSession = () => {
+  const { revision, actor } = useContext(SessionContext);
+  return { revision, actor };
+};
 export function routeRole(path: string): Role | undefined {
   if (path.startsWith('/donor')) return 'donor';
   if (path.startsWith('/recipient')) return 'recipient';
@@ -48,7 +99,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [choices, setChoices] = useState<MembershipRead[]>([]);
   const [select, setSelect] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [authRedirect, setAuthRedirect] = useState<'login' | 'register' | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const [resolvedScope, setResolvedScope] = useState('');
+  useEffect(() => {
+    const reset = () => setAuthRedirect(null);
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/v1/auth/session', { signal: controller.signal })
@@ -178,6 +236,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [ready, role, revision, serverLogin, signedIn]);
   async function signIn(intent: 'login' | 'register' = 'login') {
     setError('');
+    setAuthRedirect(intent);
     try {
       if (serverLogin) {
         window.location.assign(
@@ -192,70 +251,148 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         state: { returnTo: location.pathname === '/auth/callback' ? '/' : location.pathname },
       });
     } catch {
+      setAuthRedirect(null);
       setError('Could not open your organization’s sign-in page. Please retry.');
     }
   }
-  const welcome = ready && serverLogin && !signedIn && !!role;
+  async function signOut() {
+    setSigningOut(true);
+    setError('');
+    try {
+      if (serverLogin) {
+        const response = await fetch('/api/v1/auth/logout', { method: 'POST' });
+        if (!response.ok) throw new Error('logout_failed');
+      } else await manager?.removeUser();
+      setAccessToken();
+      setOrganization();
+      setSignedIn(false);
+      setActor(undefined);
+      setChoices([]);
+      setRevision((v) => v + 1);
+    } catch {
+      setError('Sign-out could not be completed. Please retry.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
+  const welcome = ready && serverLogin === true && !signedIn && !!role;
   return (
-    <SessionContext.Provider value={{ revision, actor }}>
-      <div className={welcome ? 'account-bar account-bar--welcome' : 'account-bar'}>
-        <div className="account-identity">
-          <small>{actor ? 'Current organization' : 'FoodBridge workspace'}</small>
-          <strong>
-            {actor
-              ? (choices.find((choice) => choice.organization_id === actor.organization_id)
-                  ?.organization_name ?? 'Your organization')
-              : 'Your community food workspace'}
-          </strong>
-        </div>
-        <div className="actions">
-          {(serverLogin || manager) && !signedIn && !welcome && (
-            <Button variant="secondary" onClick={() => void signIn()}>
-              Sign in
-            </Button>
-          )}
-          {serverLogin && registrationEnabled && !signedIn && !welcome && (
-            <Button onClick={() => void signIn('register')}>Create account</Button>
-          )}
-          {signedIn && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void (async () => {
-                  try {
-                    if (serverLogin) {
-                      const response = await fetch('/api/v1/auth/logout', { method: 'POST' });
-                      if (!response.ok) throw new Error('logout_failed');
-                    } else await manager?.removeUser();
-                    setAccessToken();
-                    setOrganization();
-                    setSignedIn(false);
-                    setActor(undefined);
-                    setChoices([]);
-                    setRevision((v) => v + 1);
-                  } catch {
-                    setError('Sign-out could not be completed. Please retry.');
-                  }
-                })();
-              }}
-            >
-              Sign out of FoodBridge
-            </Button>
-          )}
-          {role && choices.length > 1 && (
-            <Button variant="ghost" onClick={() => setSelect((v) => !v)}>
-              Choose organization
-            </Button>
-          )}
-        </div>
-      </div>
+    <SessionContext.Provider
+      value={{
+        revision,
+        actor,
+        ready,
+        serverLogin,
+        registrationEnabled,
+        accessMissing,
+        error,
+        org,
+        setOrg,
+        choices,
+        select,
+        setSelect,
+        signedIn,
+        authRedirect,
+        signingOut,
+        resolvedScope,
+        role,
+        welcome,
+        signIn,
+        signOut,
+        retryAccess: () => setRevision((value) => value + 1),
+        applyOrg: () => {
+          setOrganization(org);
+          setRevision((v) => v + 1);
+        },
+      }}
+    >
+      {children}
+    </SessionContext.Provider>
+  );
+}
+
+export function HeaderAccountControls() {
+  const {
+    actor,
+    choices,
+    role,
+    serverLogin,
+    registrationEnabled,
+    signedIn,
+    welcome,
+    authRedirect,
+    signingOut,
+    setSelect,
+    signIn,
+    signOut,
+  } = useContext(SessionContext);
+  const orgName = actor
+    ? choices.find((choice) => choice.organization_id === actor.organization_id)?.organization_name
+    : undefined;
+  return (
+    <div className="header-actions">
+      {orgName && <span className="header-org">{orgName}</span>}
+      {role && choices.length > 1 && (
+        <Button variant="ghost" onClick={() => setSelect((v) => !v)}>
+          Choose organization
+        </Button>
+      )}
+      {(serverLogin || manager) && !signedIn && !welcome && (
+        <Button
+          busy={authRedirect === 'login'}
+          disabled={authRedirect !== null}
+          onClick={() => void signIn()}
+        >
+          Sign in
+        </Button>
+      )}
+      {serverLogin && registrationEnabled && !signedIn && !welcome && (
+        <Button
+          variant="secondary"
+          busy={authRedirect === 'register'}
+          disabled={authRedirect !== null}
+          onClick={() => void signIn('register')}
+        >
+          Create account
+        </Button>
+      )}
+      {signedIn && (
+        <Button variant="secondary" busy={signingOut} onClick={() => void signOut()}>
+          Sign out
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function WorkspaceGate({ children }: { children: ReactNode }) {
+  const {
+    ready,
+    serverLogin,
+    registrationEnabled,
+    accessMissing,
+    error,
+    org,
+    setOrg,
+    choices,
+    select,
+    signedIn,
+    authRedirect,
+    resolvedScope,
+    role,
+    revision,
+    signIn,
+    retryAccess,
+    applyOrg,
+  } = useContext(SessionContext);
+  return (
+    <>
       {select && (
         <form
           className="organization-form"
           onSubmit={(event) => {
             event.preventDefault();
-            setOrganization(org);
-            setRevision((v) => v + 1);
+            applyOrg();
           }}
         >
           <label htmlFor="organization">Organization</label>
@@ -288,6 +425,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ) : serverLogin && !signedIn && role ? (
         <WorkspaceWelcome
           role={role}
+          busy={authRedirect}
           signIn={() => void signIn()}
           register={registrationEnabled ? () => void signIn('register') : undefined}
         />
@@ -304,15 +442,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             or driver assignments.
           </p>
           <div className="actions">
-            <Button onClick={() => setRevision((value) => value + 1)}>Check access again</Button>
+            <Button onClick={retryAccess}>Check access again</Button>
             <Link className="fb-button fb-button--secondary" to="/">
-              Back to FoodBridge
+              Back to home
             </Link>
           </div>
         </section>
       ) : (
         <div key={`${role}:${revision}`}>{children}</div>
       )}
-    </SessionContext.Provider>
+    </>
   );
 }

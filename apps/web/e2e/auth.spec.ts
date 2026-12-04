@@ -88,7 +88,7 @@ test('OIDC PKCE callback, bearer session, logout and token storage boundaries', 
   });
   await page.goto('/driver');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Sign out of FoodBridge' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect(tokenIssued).toBe(true);
   const requestPromise = page.waitForRequest(
     (request) =>
@@ -103,7 +103,7 @@ test('OIDC PKCE callback, bearer session, logout and token storage boundaries', 
   expect(stored).not.toContain('synthetic-memory-access-token');
   expect(stored).not.toContain('id_token');
   await expect(page).toHaveURL(/\/driver$/);
-  await page.getByRole('button', { name: 'Sign out of FoodBridge' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });
 test('invalid callback state fails visibly and removes authorization data from URL', async ({

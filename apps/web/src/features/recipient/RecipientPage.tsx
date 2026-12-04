@@ -21,6 +21,7 @@ import {
   formatTime,
   useNow,
   ConfirmAction,
+  humanize,
 } from '../../components/Workspace';
 import { DonationTimeline } from '../../components/DonationTimeline';
 import { ReceivingProfile } from './ReceivingProfile';
@@ -214,7 +215,7 @@ export function RecipientPage() {
                 <>
                   <p>
                     {food.quantity_kg} kg · {food.portions ?? 'Unspecified'} portions ·{' '}
-                    {food.storage}
+                    {humanize(food.storage)}
                   </p>
                   <p>
                     <strong>Allergens:</strong> {food.allergens.join(', ') || 'None declared'}
@@ -257,7 +258,7 @@ export function RecipientPage() {
                 </Notice>
               )}
               {offer.status === 'offered' && !expired && (
-                <div className="actions">
+                <div className="actions card-actions">
                   <ConfirmAction
                     label="Accept offer"
                     disabled={action.busy || needsRevalidation}
@@ -277,37 +278,42 @@ export function RecipientPage() {
                   </ConfirmAction>
                 </div>
               )}
-              <Button variant="ghost" onClick={() => setHistory(match.donation_id)}>
-                View donation history
-              </Button>
+              <div className="actions card-actions">
+                <Button variant="ghost" onClick={() => setHistory(match.donation_id)}>
+                  View donation history
+                </Button>
+              </div>
             </article>
           );
         })}
       </div>
       {(cursor === undefined ? view.data?.offers.next_cursor : cursor) && (
-        <Button
-          variant="secondary"
-          busy={paging}
-          onClick={async () => {
-            setPaging(true);
-            view.setError('');
-            const requestedSnapshot = view.data;
-            try {
-              const page = await getOffers(
-                cursor === undefined ? view.data?.offers.next_cursor : cursor,
-              );
-              if (latestSnapshot.current !== requestedSnapshot) return;
-              setExtra((old) => [...old, ...page.items]);
-              setCursor(page.next_cursor ?? null);
-            } catch (e) {
-              if (latestSnapshot.current === requestedSnapshot) view.setError((e as Error).message);
-            } finally {
-              setPaging(false);
-            }
-          }}
-        >
-          Load older offers
-        </Button>
+        <div className="load-more">
+          <Button
+            variant="secondary"
+            busy={paging}
+            onClick={async () => {
+              setPaging(true);
+              view.setError('');
+              const requestedSnapshot = view.data;
+              try {
+                const page = await getOffers(
+                  cursor === undefined ? view.data?.offers.next_cursor : cursor,
+                );
+                if (latestSnapshot.current !== requestedSnapshot) return;
+                setExtra((old) => [...old, ...page.items]);
+                setCursor(page.next_cursor ?? null);
+              } catch (e) {
+                if (latestSnapshot.current === requestedSnapshot)
+                  view.setError((e as Error).message);
+              } finally {
+                setPaging(false);
+              }
+            }}
+          >
+            Load older offers
+          </Button>
+        </div>
       )}
       <h2>Your reservations</h2>
       {view.data && !reservations.length && (
@@ -321,50 +327,55 @@ export function RecipientPage() {
             <StatusBadge status={donation.status} />
             <h3>{donation.food_name}</h3>
             <p>
-              <strong>{hold.quantity_kg} kg reserved</strong> · {hold.storage}
+              <strong>{hold.quantity_kg} kg reserved</strong> · {humanize(hold.storage)}
             </p>
-            <p>Hold: {hold.status}</p>
-            <Button variant="ghost" onClick={() => setHistory(donation.id)}>
-              View donation history
-            </Button>
-            {hold.status === 'active' &&
-              ['reserved', 'pickup_assigned'].includes(donation.status) && (
-                <ConfirmAction
-                  label="Release reservation"
-                  danger
-                  disabled={action.busy}
-                  onConfirm={() => void act(hold.id, hold.version, 'release')}
-                >
-                  Release this hold and return its capacity before pickup?
-                </ConfirmAction>
-              )}
+            <p>Hold status: {humanize(hold.status)}</p>
+            <div className="actions card-actions">
+              {hold.status === 'active' &&
+                ['reserved', 'pickup_assigned'].includes(donation.status) && (
+                  <ConfirmAction
+                    label="Release reservation"
+                    danger
+                    disabled={action.busy}
+                    onConfirm={() => void act(hold.id, hold.version, 'release')}
+                  >
+                    Release this hold and return its capacity before pickup?
+                  </ConfirmAction>
+                )}
+              <Button variant="ghost" onClick={() => setHistory(donation.id)}>
+                View donation history
+              </Button>
+            </div>
           </article>
         ))}
       </div>
       {(holdCursor === undefined ? view.data?.reservations.next_cursor : holdCursor) && (
-        <Button
-          variant="secondary"
-          busy={paging}
-          onClick={async () => {
-            setPaging(true);
-            view.setError('');
-            const requestedSnapshot = view.data;
-            try {
-              const page = await getReservations(
-                holdCursor === undefined ? view.data?.reservations.next_cursor : holdCursor,
-              );
-              if (latestSnapshot.current !== requestedSnapshot) return;
-              setHolds((old) => [...old, ...page.items]);
-              setHoldCursor(page.next_cursor ?? null);
-            } catch (e) {
-              if (latestSnapshot.current === requestedSnapshot) view.setError((e as Error).message);
-            } finally {
-              setPaging(false);
-            }
-          }}
-        >
-          Load older reservations
-        </Button>
+        <div className="load-more">
+          <Button
+            variant="secondary"
+            busy={paging}
+            onClick={async () => {
+              setPaging(true);
+              view.setError('');
+              const requestedSnapshot = view.data;
+              try {
+                const page = await getReservations(
+                  holdCursor === undefined ? view.data?.reservations.next_cursor : holdCursor,
+                );
+                if (latestSnapshot.current !== requestedSnapshot) return;
+                setHolds((old) => [...old, ...page.items]);
+                setHoldCursor(page.next_cursor ?? null);
+              } catch (e) {
+                if (latestSnapshot.current === requestedSnapshot)
+                  view.setError((e as Error).message);
+              } finally {
+                setPaging(false);
+              }
+            }}
+          >
+            Load older reservations
+          </Button>
+        </div>
       )}
       {history && (
         <DonationTimeline

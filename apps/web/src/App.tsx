@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ApiStatus } from './components/ApiStatus';
-import { SessionProvider } from './components/SessionProvider';
+import {
+  HeaderAccountControls,
+  SessionProvider,
+  WorkspaceGate,
+} from './components/SessionProvider';
 import { WorkspaceIcon } from './components/WorkspaceIcon';
 import { DonorPage } from './features/donor/DonorPage';
 import { RecipientPage } from './features/recipient/RecipientPage';
@@ -18,80 +21,85 @@ export function App() {
     window.scrollTo(0, 0);
   }, [pathname]);
   return (
-    <div className="app-shell">
-      <a className="skip-link" href="#content">
-        Skip to content
-      </a>
-      <header className="app-header">
-        <NavLink to="/" className="wordmark" aria-label="FoodBridge home">
-          food<span>bridge</span>
-          <span className="brand-dot">●</span>
-        </NavLink>
-        <nav className="workspace-nav" aria-label="Workspace">
-          {[
-            { path: 'donor', label: 'Donor', icon: 'donor' },
-            { path: 'recipient', label: 'Receiver', icon: 'recipient' },
-            { path: 'driver', label: 'Driver', icon: 'driver' },
-            { path: 'operations', label: 'Operations', icon: 'operator' },
-          ].map((item) => (
-            <NavLink key={item.path} to={'/' + item.path}>
-              <WorkspaceIcon name={item.icon} />
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-        <span className="header-caption">Good food. Stronger communities.</span>
-      </header>
-      <main id="content" tabIndex={-1}>
-        <SessionProvider>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/auth/callback" element={<p role="status">Completing sign-in…</p>} />
-            <Route
-              path="/auth/error"
-              element={
-                <section className="access-pending">
-                  <p className="eyebrow">Account access</p>
-                  <h1>Let’s start sign-in again.</h1>
-                  <p>
-                    We couldn’t complete that sign-in. The link may have expired, already been used,
-                    or been opened in a different browser.
-                  </p>
-                  <p>
-                    Your verification or password change may still be complete. Start a fresh
-                    sign-in to continue.
-                  </p>
-                  <Link className="button" to="/donor">
-                    Return to sign in
-                  </Link>
-                </section>
-              }
-            />
-            <Route path="/donor/*" element={<DonorPage />} />
-            <Route path="/recipient/*" element={<RecipientPage />} />
-            <Route path="/driver/*" element={<DriverPage />} />
-            <Route path="/operations/*" element={<OperationsPage />} />
-            <Route
-              path="*"
-              element={
-                <>
-                  <h1>Page not found</h1>
-                  <Link to="/">Return to FoodBridge</Link>
-                </>
-              }
-            />
-          </Routes>
-        </SessionProvider>
-      </main>
-      <footer>
-        <span className="wordmark">
-          food<span>bridge</span>
-        </span>
-        <p>
-          Connecting surplus food with the people who can use it. One thoughtful handoff at a time.
-        </p>
-      </footer>
-    </div>
+    <SessionProvider>
+      <div className="app-shell">
+        <a className="skip-link" href="#content">
+          Skip to content
+        </a>
+        <header className="app-header">
+          <NavLink to="/" className="wordmark" aria-label="FoodBridge home">
+            food<span>bridge</span>
+            <span className="brand-dot">●</span>
+          </NavLink>
+          <nav className="workspace-nav" aria-label="Workspace">
+            {[
+              { path: 'donor', label: 'Donor', icon: 'donor' },
+              { path: 'recipient', label: 'Receiver', icon: 'recipient' },
+              { path: 'driver', label: 'Driver', icon: 'driver' },
+              { path: 'operations', label: 'Operations', icon: 'operator' },
+            ].map((item) => (
+              <NavLink key={item.path} to={'/' + item.path}>
+                <WorkspaceIcon name={item.icon} />
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+          <HeaderAccountControls />
+        </header>
+        <main id="content" tabIndex={-1}>
+          <WorkspaceGate>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/auth/callback" element={<p role="status">Completing sign-in…</p>} />
+              <Route
+                path="/auth/error"
+                element={
+                  <section className="access-pending">
+                    <p className="eyebrow">Account access</p>
+                    <h1>Let’s start sign-in again.</h1>
+                    <p>
+                      We couldn’t complete that sign-in. The link may have expired, already been
+                      used, or been opened in a different browser.
+                    </p>
+                    <p>
+                      Your verification or password change may still be complete. Start a fresh
+                      sign-in to continue.
+                    </p>
+                    <div className="actions">
+                      <Link className="fb-button fb-button--large" to="/donor">
+                        Return to sign in
+                      </Link>
+                      <Link className="fb-button fb-button--secondary fb-button--large" to="/">
+                        Back to home
+                      </Link>
+                    </div>
+                  </section>
+                }
+              />
+              <Route path="/donor/*" element={<DonorPage />} />
+              <Route path="/recipient/*" element={<RecipientPage />} />
+              <Route path="/driver/*" element={<DriverPage />} />
+              <Route path="/operations/*" element={<OperationsPage />} />
+              <Route
+                path="*"
+                element={
+                  <section className="access-pending">
+                    <p className="eyebrow">Not found</p>
+                    <h1>Page not found</h1>
+                    <p>The page you’re looking for doesn’t exist or may have moved.</p>
+                    <div className="actions">
+                      <Link className="fb-button fb-button--large" to="/">
+                        Back to home
+                      </Link>
+                    </div>
+                  </section>
+                }
+              />
+            </Routes>
+          </WorkspaceGate>
+        </main>
+      </div>
+    </SessionProvider>
   );
 }
 function HomePage() {
@@ -169,7 +177,6 @@ function HomePage() {
           </Link>
         ))}
       </div>
-      <ApiStatus />
     </>
   );
 }

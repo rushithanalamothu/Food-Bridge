@@ -231,7 +231,7 @@ export function ReceivingProfile({
             defaultValue={locationInput(profile.receiving_window.end, zone)}
             required
           />
-          <div className="actions">
+          <div className="actions form-actions">
             <Button type="submit" busy={action.busy}>
               Save preferences
             </Button>

@@ -159,41 +159,46 @@ export function OperationsPage() {
             <StatusBadge status={donation.status} />
             <h3>{donation.food_name}</h3>
             <p>
-              {donation.quantity_kg} kg · {donation.storage}
+              {donation.quantity_kg} kg · {humanize(donation.storage)}
             </p>
             <p>
               Pickup by {formatTime(donation.pickup_window.end, donation.pickup_location.timezone)}
             </p>
-            <Button variant="ghost" onClick={() => setHistory(donation.id)}>
-              View donation history
-            </Button>
+            <div className="actions card-actions">
+              <Button variant="ghost" onClick={() => setHistory(donation.id)}>
+                View donation history
+              </Button>
+            </div>
           </article>
         ))}
       </div>
       {(boardCursor === undefined ? view.data?.board.next_cursor : boardCursor) && (
-        <Button
-          variant="secondary"
-          busy={paging}
-          onClick={async () => {
-            setPaging(true);
-            view.setError('');
-            const requestedSnapshot = view.data;
-            try {
-              const page = await getDonationBoard(
-                boardCursor === undefined ? view.data?.board.next_cursor : boardCursor,
-              );
-              if (latestSnapshot.current !== requestedSnapshot) return;
-              setBoardExtra((old) => [...old, ...page.items]);
-              setBoardCursor(page.next_cursor ?? null);
-            } catch (e) {
-              if (latestSnapshot.current === requestedSnapshot) view.setError((e as Error).message);
-            } finally {
-              setPaging(false);
-            }
-          }}
-        >
-          Load older donations
-        </Button>
+        <div className="load-more">
+          <Button
+            variant="secondary"
+            busy={paging}
+            onClick={async () => {
+              setPaging(true);
+              view.setError('');
+              const requestedSnapshot = view.data;
+              try {
+                const page = await getDonationBoard(
+                  boardCursor === undefined ? view.data?.board.next_cursor : boardCursor,
+                );
+                if (latestSnapshot.current !== requestedSnapshot) return;
+                setBoardExtra((old) => [...old, ...page.items]);
+                setBoardCursor(page.next_cursor ?? null);
+              } catch (e) {
+                if (latestSnapshot.current === requestedSnapshot)
+                  view.setError((e as Error).message);
+              } finally {
+                setPaging(false);
+              }
+            }}
+          >
+            Load older donations
+          </Button>
+        </div>
       )}
       {history && (
         <DonationTimeline
@@ -215,73 +220,78 @@ export function OperationsPage() {
               {failure.replay_count} replays
             </p>
             <p className="muted">{formatTime(failure.created_at)}</p>
-            <Button
-              variant="secondary"
-              disabled={reviewing || action.busy}
-              onClick={() => void review(failure.donation_id)}
-            >
-              Review workflow
-            </Button>
-            {auditId === failure.donation_id &&
-              audit !== undefined &&
-              !reviewing &&
-              version > 0 && (
-                <ConfirmAction
-                  label="Replay failed work"
-                  disabled={action.busy}
-                  onConfirm={() => {
-                    setMessage('');
-                    view.setError('');
-                    void (async () => {
-                      try {
-                        await action.run(`${failure.id}:${version}:replay`, (key) =>
-                          replayFailure(failure.id, version, key),
-                        );
-                        setMessage(
-                          'Replay queued. This does not reopen terminal or expired donations.',
-                        );
-                        setAudit(undefined);
-                        setCurrentVersion(0);
-                        await view.refresh();
-                      } catch (e) {
-                        await view.refresh();
-                        await review(failure.donation_id);
-                        view.setError((e as Error).message);
-                      }
-                    })();
-                  }}
-                >
-                  Queue another bounded attempt? Current state and deadline will be checked by the
-                  service.
-                </ConfirmAction>
-              )}
+            <div className="actions card-actions">
+              <Button
+                variant="secondary"
+                disabled={reviewing || action.busy}
+                onClick={() => void review(failure.donation_id)}
+              >
+                Review workflow
+              </Button>
+              {auditId === failure.donation_id &&
+                audit !== undefined &&
+                !reviewing &&
+                version > 0 && (
+                  <ConfirmAction
+                    label="Replay failed work"
+                    disabled={action.busy}
+                    onConfirm={() => {
+                      setMessage('');
+                      view.setError('');
+                      void (async () => {
+                        try {
+                          await action.run(`${failure.id}:${version}:replay`, (key) =>
+                            replayFailure(failure.id, version, key),
+                          );
+                          setMessage(
+                            'Replay queued. This does not reopen terminal or expired donations.',
+                          );
+                          setAudit(undefined);
+                          setCurrentVersion(0);
+                          await view.refresh();
+                        } catch (e) {
+                          await view.refresh();
+                          await review(failure.donation_id);
+                          view.setError((e as Error).message);
+                        }
+                      })();
+                    }}
+                  >
+                    Queue another bounded attempt? Current state and deadline will be checked by the
+                    service.
+                  </ConfirmAction>
+                )}
+            </div>
           </article>
         ))}
       </div>
       {(cursor === undefined ? view.data?.failures.next_cursor : cursor) && (
-        <Button
-          variant="secondary"
-          busy={paging}
-          onClick={async () => {
-            setPaging(true);
-            view.setError('');
-            const requestedSnapshot = view.data;
-            try {
-              const page = await getFailures(
-                cursor === undefined ? view.data?.failures.next_cursor : cursor,
-              );
-              if (latestSnapshot.current !== requestedSnapshot) return;
-              setExtra((old) => [...old, ...page.items]);
-              setCursor(page.next_cursor ?? null);
-            } catch (e) {
-              if (latestSnapshot.current === requestedSnapshot) view.setError((e as Error).message);
-            } finally {
-              setPaging(false);
-            }
-          }}
-        >
-          Load older failures
-        </Button>
+        <div className="load-more">
+          <Button
+            variant="secondary"
+            busy={paging}
+            onClick={async () => {
+              setPaging(true);
+              view.setError('');
+              const requestedSnapshot = view.data;
+              try {
+                const page = await getFailures(
+                  cursor === undefined ? view.data?.failures.next_cursor : cursor,
+                );
+                if (latestSnapshot.current !== requestedSnapshot) return;
+                setExtra((old) => [...old, ...page.items]);
+                setCursor(page.next_cursor ?? null);
+              } catch (e) {
+                if (latestSnapshot.current === requestedSnapshot)
+                  view.setError((e as Error).message);
+              } finally {
+                setPaging(false);
+              }
+            }}
+          >
+            Load older failures
+          </Button>
+        </div>
       )}
       {audit && (
         <section className="card">

@@ -461,9 +461,11 @@ export function DonorPage() {
                   Include weight, storage, allergens and times. Missing details stay blank for you
                   to fill in.
                 </p>
-                <Button type="submit" busy={busy}>
-                  {busy ? 'Checking…' : 'Review details'}
-                </Button>
+                <div className="actions form-actions">
+                  <Button type="submit" busy={busy}>
+                    {busy ? 'Checking…' : 'Review details'}
+                  </Button>
+                </div>
               </form>
             ) : (
               <form
@@ -558,7 +560,7 @@ export function DonorPage() {
                       {['prepared_meals', 'produce', 'bakery', 'dairy', 'pantry', 'other'].map(
                         (value) => (
                           <option key={value} value={value}>
-                            {value.replaceAll('_', ' ')}
+                            {humanize(value)}
                           </option>
                         ),
                       )}
@@ -702,9 +704,11 @@ export function DonorPage() {
                   I checked the quantities, allergens, storage and all times. These are the details
                   I confirm.
                 </label>
-                <Button type="submit" busy={busy} disabled={!reviewed}>
-                  {busy ? 'Posting…' : 'Confirm and post donation'}
-                </Button>
+                <div className="actions form-actions">
+                  <Button type="submit" busy={busy} disabled={!reviewed}>
+                    {busy ? 'Posting…' : 'Confirm and post donation'}
+                  </Button>
+                </div>
               </form>
             )}
           </div>
@@ -739,27 +743,29 @@ export function DonorPage() {
               ))
             )}
             {nextCursor && (
-              <Button
-                type="button"
-                variant="secondary"
-                busy={paging}
-                onClick={async () => {
-                  setPaging(true);
-                  const requestedSnapshot = dashboard.data;
-                  try {
-                    const page = await listDonations(nextCursor);
-                    if (latestSnapshot.current !== requestedSnapshot) return;
-                    setRecent((old) => [...old, ...page.items]);
-                    setNextCursor(page.next_cursor);
-                  } catch (e) {
-                    setError(errorText(e));
-                  } finally {
-                    setPaging(false);
-                  }
-                }}
-              >
-                Load older donations
-              </Button>
+              <div className="load-more">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  busy={paging}
+                  onClick={async () => {
+                    setPaging(true);
+                    const requestedSnapshot = dashboard.data;
+                    try {
+                      const page = await listDonations(nextCursor);
+                      if (latestSnapshot.current !== requestedSnapshot) return;
+                      setRecent((old) => [...old, ...page.items]);
+                      setNextCursor(page.next_cursor);
+                    } catch (e) {
+                      setError(errorText(e));
+                    } finally {
+                      setPaging(false);
+                    }
+                  }}
+                >
+                  Load older donations
+                </Button>
+              </div>
             )}
           </aside>
         </div>
@@ -779,7 +785,7 @@ export function DonorPage() {
             </div>
             <div>
               <dt>Urgency</dt>
-              <dd>{posted.urgency.priority} · confirmed-deadline rule</dd>
+              <dd>{humanize(posted.urgency.priority)} · confirmed-deadline rule</dd>
             </div>
             <div>
               <dt>Pickup ends</dt>
@@ -869,6 +875,13 @@ export function DonorPage() {
             <Button
               variant="secondary"
               type="button"
+              onClick={() => setHistory(posted.donation.id)}
+            >
+              View donation history
+            </Button>
+            <Button
+              variant="secondary"
+              type="button"
               onClick={() => void refreshSelectedDonation()}
             >
               Refresh status
@@ -878,11 +891,6 @@ export function DonorPage() {
             </Button>
           </div>
         </div>
-      )}
-      {posted && (
-        <Button variant="secondary" onClick={() => setHistory(posted.donation.id)}>
-          View donation history
-        </Button>
       )}
       {history && (
         <DonationTimeline

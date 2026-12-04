@@ -48,7 +48,7 @@ function TimelineContent({ role, id, version, onClose }: TimelineProps) {
         <>
           <StatusBadge status={detail.donation.status} />
           <p>
-            {detail.donation.quantity_kg} kg · {detail.donation.storage} ·{' '}
+            {detail.donation.quantity_kg} kg · {humanize(detail.donation.storage)} ·{' '}
             {detail.donation.allergens.join(', ') || 'No allergens declared'}
           </p>
           <ol className="activity-list">
