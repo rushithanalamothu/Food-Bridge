@@ -201,7 +201,7 @@ def login(request: Request, return_to: str = "/", intent: Literal["login", "regi
     info = metadata(settings)
     if intent == "register" and not settings.browser_registration_enabled:
         fail("registration_unavailable", 403)
-    if return_to not in {"/", "/donor", "/recipient", "/driver", "/operations"}:
+    if return_to not in {"/", "/donor", "/recipient", "/driver", "/operations", "/admin"}:
         return_to = "/"
     state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
     saved = {"nonce": nonce, "verifier": verifier, "return_to": return_to}
@@ -304,6 +304,10 @@ def complete_callback(request: Request, state: str, code: str, error: str):
         old = request.cookies.get(request.app.state.settings.browser_cookie_name)
         if old:
             redis.delete(key("session", old))
+        from foodbridge.applications.admin import sync_oidc_user
+
+        display_name = claims.get("name") or claims.get("preferred_username") or None
+        sync_oidc_user(settings, subject, display_name if isinstance(display_name, str) else None)
     except RedisError:
         fail("session_store_unavailable", 503)
     except (jwt.PyJWTError, ValueError, TypeError, KeyError):
@@ -395,6 +399,9 @@ def session_info(request: Request):
             headers={"Cache-Control": "no-store"},
         )
     with session_factory(settings.database_url)() as session:
+        user = session.scalar(
+            select(User).where(User.oidc_subject == subject, User.active.is_(True))
+        )
         query = (
             select(Membership, Organization, User)
             .join(Organization, Membership.organization_id == Organization.id)
@@ -402,11 +409,20 @@ def session_info(request: Request):
             .where(
                 User.oidc_subject == subject, User.active.is_(True), Organization.active.is_(True)
             )
+            .order_by(Organization.name, Membership.role)
         )
         memberships = [
             {"organization_id": str(org.id), "organization_name": org.name, "role": membership.role}
             for membership, org, _ in session.execute(query)
         ]
+        from foodbridge.applications.admin import account_organization_ref
+
+        user_id = str(user.id) if user is not None else None
+        display_name = user.display_name if user is not None else None
+        platform_admin = bool(user.platform_admin) if user is not None else False
+        organization = (
+            account_organization_ref(session, user.organization_id) if user is not None else None
+        )
     return JSONResponse(
         {
             "authenticated": True,
@@ -414,6 +430,10 @@ def session_info(request: Request):
             "login_enabled": settings.browser_auth_enabled,
             "registration_enabled": settings.browser_auth_enabled
             and settings.browser_registration_enabled,
+            "user_id": user_id,
+            "display_name": display_name,
+            "platform_admin": platform_admin,
+            "organization": organization.model_dump(mode="json") if organization else None,
             "memberships": memberships,
         },
         headers={"Cache-Control": "no-store"},

@@ -390,7 +390,7 @@ def failures(
     "/operations/failures/{identifier}/replay", response_model=ReplayResult, status_code=202
 )
 def replay(identifier: UUID, body: VersionCommand, request: Request, actor: Identity, key: Key):
-    return coordinator(request).replay(actor, identifier, body, key)
+    return coordinator(request).replay(actor, identifier, body, key, request.state.request_id)
 
 
 @router.get("/operations/summary", response_model=OperationsSummary)

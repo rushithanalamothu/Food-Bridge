@@ -189,7 +189,11 @@ export function RecipientPage() {
         <h2>Your latest offers</h2>
         <span className="muted">Newest first · receiving-location times</span>
       </div>
-      {view.loading && <p role="status">Loading your offers…</p>}
+      {view.loading && !view.data && (
+        <p role="status" className="loading-status">
+          Loading your offers…
+        </p>
+      )}
       {view.data && !offers.length && (
         <EmptyState title="No offers just yet">
           Eligible food offers will appear here automatically.

@@ -113,7 +113,11 @@ export function OperationsPage() {
           Synthetic demonstration data · these figures do not represent real food rescued.
         </Notice>
       )}
-      {view.loading && <p role="status">Loading operations…</p>}
+      {view.loading && !view.data && (
+        <p role="status" className="loading-status">
+          Loading operations…
+        </p>
+      )}
       <Stats
         items={[
           {

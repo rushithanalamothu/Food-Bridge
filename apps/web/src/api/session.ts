@@ -8,6 +8,10 @@ export function setAccessToken(value?: string) {
 export function setOrganization(value?: string) {
   organization = value || undefined;
 }
+/** Account-level requests (platform administration) carry no workspace role or organization. */
+export function authHeaders(): Record<string, string> {
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 export function sessionHeaders(role?: Role): Record<string, string> {
   return {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),

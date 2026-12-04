@@ -126,9 +126,12 @@ def seed(settings: Settings):
                 oidc_subject=operator_subject,
                 display_name="Synthetic operator",
                 active=True,
+                platform_admin=True,
             )
             session.add(operator)
             session.flush()
+        else:
+            operator.platform_admin = True
         if session.get(Membership, (operator.id, donor_id, "operator")) is None:
             session.add(Membership(user_id=operator.id, organization_id=donor_id, role="operator"))
     print("Local matching actors ready; existing capacities and profiles were preserved.")

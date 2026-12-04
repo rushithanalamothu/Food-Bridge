@@ -22,12 +22,12 @@ body.fb-auth-body {
 .fb-auth-shell {
   min-height: 100dvh;
   display: grid;
-  grid-template-rows: 92px 1fr;
+  grid-template-rows: 68px 1fr;
 }
 .fb-auth-brand {
   display: flex;
   align-items: center;
-  padding: 18px clamp(24px, 4vw, 80px);
+  padding: 12px clamp(24px, 4vw, 64px);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
@@ -65,39 +65,109 @@ body.fb-auth-body {
   outline: 2px solid var(--color-primary);
   outline-offset: 4px;
 }
+.fb-auth-stage {
+  width: min(1140px, 100%);
+  margin: 0 auto;
+  padding: 20px clamp(24px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 460px);
+  gap: clamp(28px, 4vw, 60px);
+  align-items: center;
+}
+.fb-auth-showcase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 32px 24px;
+  border: 1px solid var(--color-art-border);
+  border-radius: 24px;
+  background: #e8eadc;
+}
+.fb-showcase-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.fb-auth-hero-img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: clamp(220px, 39dvh, 360px);
+  margin: 10px 0 8px;
+  object-fit: contain;
+}
+.fb-showcase-title {
+  margin: 0 0 18px;
+  font-family: var(--font-body);
+  font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+  color: var(--color-heading);
+}
+.fb-showcase-title em {
+  color: var(--color-accent);
+  font-style: italic;
+  font-weight: 500;
+}
+.fb-showcase-journey {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-art-border);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.fb-showcase-journey i {
+  display: block;
+  width: 24px;
+  height: 1px;
+  background: var(--color-art-line);
+}
 .fb-auth-card {
   align-self: center;
-  width: min(480px, calc(100% - 48px));
+  width: 100%;
   min-width: 0;
-  margin: 48px auto;
-  padding: 32px;
+  margin: 0;
+  padding: 28px 30px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
 .fb-auth-heading {
-  margin: 0 0 28px;
+  margin: 0 0 20px;
   padding: 0;
   color: var(--color-heading);
 }
 #kc-page-title {
   margin: 0;
   text-align: left;
-  font: 650 2rem/1.2 var(--font-body);
-  letter-spacing: -1px;
+  font: 650 1.75rem/1.2 var(--font-body);
+  letter-spacing: -0.8px;
 }
 .fb-auth-field {
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 .fb-auth-label {
   display: block;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   color: var(--color-text);
-  font: 600 0.875rem/1.6 var(--font-body);
+  font: 600 0.875rem/1.45 var(--font-body);
 }
 .fb-auth-input {
   width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
 }
 .fb-auth-input[aria-invalid='true'] {
   border-color: var(--color-danger);
@@ -126,7 +196,63 @@ body.fb-auth-body {
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
 .fb-auth-actions {
-  margin-top: 28px;
+  margin-top: 20px;
+}
+/* Compact, zero-scroll signup form with side-by-side First & Last name. */
+#kc-register-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+}
+#kc-register-form > * {
+  grid-column: 1 / -1;
+}
+#kc-register-form > .fb-auth-field:has(#firstName),
+#kc-register-form > .fb-auth-field:has(#lastName) {
+  grid-column: span 1;
+}
+#kc-register-form .fb-auth-field {
+  margin-bottom: 12px;
+}
+#kc-register-form > .fb-auth-field:last-child {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 12px;
+}
+#kc-register-form #kc-form-buttons {
+  margin-top: 4px;
+}
+#kc-register-form #kc-form-options {
+  text-align: center;
+  font-size: 0.875rem;
+}
+body[data-page-id='login-register'] .fb-auth-card {
+  padding: 22px 28px;
+}
+body[data-page-id='login-register'] .fb-auth-heading {
+  margin-bottom: 10px;
+}
+body[data-page-id='login-register'] #kc-page-title {
+  font-size: 1.55rem;
+}
+body[data-page-id='login-register'] .subtitle {
+  margin-bottom: 4px;
+  font-size: 0.8125rem;
+}
+body[data-page-id='login-register'] .instruction {
+  margin: 0 0 14px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+body[data-page-id='login-register'] .fb-auth-footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  text-align: center;
+}
+body[data-page-id='login-register'] .fb-local-inbox {
+  margin-top: 0 !important;
 }
 .fb-auth-full-width,
 #kc-login {
@@ -195,8 +321,8 @@ body.fb-auth-body {
   border-left-color: var(--color-success);
 }
 .fb-auth-footer {
-  margin-top: 28px;
-  padding-top: 22px;
+  margin-top: 20px;
+  padding-top: 16px;
   border-top: 1px solid var(--color-border);
   color: var(--color-muted);
   font-size: 0.875rem;
@@ -206,7 +332,7 @@ body.fb-auth-body {
 }
 #kc-info-wrapper,
 #kc-registration-container {
-  margin-top: 24px;
+  margin-top: 18px;
   padding: 0;
   background: transparent;
   font-size: 0.875rem;
@@ -233,20 +359,33 @@ body.fb-auth-body {
   -webkit-text-fill-color: var(--color-text);
   box-shadow: 0 0 0 1000px var(--color-surface) inset;
 }
+@media (max-width: 900px) {
+  .fb-auth-showcase {
+    display: none;
+  }
+  .fb-auth-stage {
+    grid-template-columns: minmax(0, 480px);
+    justify-content: center;
+    padding: 24px 20px;
+  }
+}
 @media (max-width: 600px) {
   .fb-auth-shell {
-    grid-template-rows: 82px 1fr;
+    grid-template-rows: 64px 1fr;
   }
   .fb-auth-brand {
-    padding: 20px 22px;
+    padding: 12px 20px;
   }
-  .fb-auth-card {
-    width: calc(100% - 40px);
-    padding: 24px;
-    margin-block: 32px;
+  .fb-auth-card,
+  body[data-page-id='login-register'] .fb-auth-card {
+    padding: 22px 20px;
   }
   #kc-page-title {
-    font-size: 1.75rem;
+    font-size: 1.55rem;
+  }
+  #kc-register-form > .fb-auth-field:has(#firstName),
+  #kc-register-form > .fb-auth-field:has(#lastName) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -343,9 +482,15 @@ body.fb-auth-body {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
   font-size: 0.8125rem;
-  line-height: 1.4;
+  line-height: 1.35;
+}
+@media (max-width: 520px) {
+  .fb-password-rules {
+    grid-template-columns: 1fr;
+  }
 }
 .fb-password-rules__item {
   display: flex;

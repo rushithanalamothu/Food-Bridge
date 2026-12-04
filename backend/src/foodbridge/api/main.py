@@ -13,6 +13,8 @@ from sqlalchemy.exc import OperationalError
 from foodbridge import __version__
 from foodbridge.agents.intake.service import utcnow
 from foodbridge.api.metrics import router as metrics_router
+from foodbridge.api.routes.account import router as account_router
+from foodbridge.api.routes.admin import router as admin_router
 from foodbridge.api.routes.applications import router as applications_router
 from foodbridge.api.routes.health import router
 from foodbridge.api.routes.intake import router as intake_router
@@ -100,6 +102,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(intake_router)
     app.include_router(workflow_router)
     app.include_router(applications_router)
+    app.include_router(admin_router)
+    app.include_router(account_router)
     return app
 
 

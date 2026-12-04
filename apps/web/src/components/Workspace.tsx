@@ -11,6 +11,19 @@ export function formatTime(value: string, timezone?: string) {
     timeZone: timezone,
   }).format(new Date(value));
 }
+/** True only after `value` has stayed true for `delay` ms, so brief loads show no busy state. */
+function useDelayedFlag(value: boolean, delay: number) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!value) {
+      setShown(false);
+      return;
+    }
+    const timer = setTimeout(() => setShown(true), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return value && shown;
+}
 export function StatusBadge({ status }: { status: string }) {
   return <span className={`status-badge status-${status}`}>{humanize(status)}</span>;
 }
@@ -33,6 +46,7 @@ export function WorkspaceHeader({
   updated?: Date;
   loadError?: string;
 }) {
+  const busy = useDelayedFlag(Boolean(loading), 400);
   return (
     <>
       <div className="page-heading">
@@ -41,11 +55,14 @@ export function WorkspaceHeader({
           <h1>{title}</h1>
           {children}
         </div>
-        <Button variant="secondary" onClick={() => void refresh()} busy={loading}>
+        <Button variant="secondary" onClick={() => void refresh()} busy={busy}>
           Refresh
         </Button>
       </div>
-      <div className="sync-bar" role="status">
+      <div
+        className={connection === 'connecting' ? 'sync-bar loading-status' : 'sync-bar'}
+        role="status"
+      >
         <span className={`connection-dot ${connection}`} />
         {connection === 'live'
           ? 'Live updates connected'

@@ -4,12 +4,14 @@ import {
   HeaderAccountControls,
   SessionProvider,
   WorkspaceGate,
+  WorkspaceNav,
 } from './components/SessionProvider';
-import { WorkspaceIcon } from './components/WorkspaceIcon';
 import { DonorPage } from './features/donor/DonorPage';
 import { RecipientPage } from './features/recipient/RecipientPage';
 import { DriverPage } from './features/driver/DriverPage';
+import { HomePage } from './features/home/HomePage';
 import { OperationsPage } from './features/operations/OperationsPage';
+import { AdminPage } from './features/admin/AdminPage';
 
 export function App() {
   const { pathname } = useLocation();
@@ -31,19 +33,7 @@ export function App() {
             food<span>bridge</span>
             <span className="brand-dot">●</span>
           </NavLink>
-          <nav className="workspace-nav" aria-label="Workspace">
-            {[
-              { path: 'donor', label: 'Donor', icon: 'donor' },
-              { path: 'recipient', label: 'Receiver', icon: 'recipient' },
-              { path: 'driver', label: 'Driver', icon: 'driver' },
-              { path: 'operations', label: 'Operations', icon: 'operator' },
-            ].map((item) => (
-              <NavLink key={item.path} to={'/' + item.path}>
-                <WorkspaceIcon name={item.icon} />
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+          <WorkspaceNav />
           <HeaderAccountControls />
         </header>
         <main id="content" tabIndex={-1}>
@@ -80,6 +70,7 @@ export function App() {
               <Route path="/recipient/*" element={<RecipientPage />} />
               <Route path="/driver/*" element={<DriverPage />} />
               <Route path="/operations/*" element={<OperationsPage />} />
+              <Route path="/admin/*" element={<AdminPage />} />
               <Route
                 path="*"
                 element={
@@ -100,83 +91,5 @@ export function App() {
         </main>
       </div>
     </SessionProvider>
-  );
-}
-function HomePage() {
-  return (
-    <>
-      <section className="hero">
-        <div>
-          <p className="eyebrow">FROM SURPLUS TO SOMETHING GOOD</p>
-          <h1>
-            Less food wasted.
-            <br />
-            <em>More community nourished.</em>
-          </h1>
-          <p>
-            A shared place for kitchens, receiving organizations and drivers to turn surplus food
-            into a timely delivery.
-          </p>
-          <Link className="button" to="/donor">
-            Share surplus food
-          </Link>
-        </div>
-        <div className="journey" aria-label="Donation journey">
-          <div>
-            <span>01</span>
-            <strong>Share</strong>
-            <p>Describe your surplus and confirm the details.</p>
-          </div>
-          <div>
-            <span>02</span>
-            <strong>Connect</strong>
-            <p>An eligible receiver accepts the offer.</p>
-          </div>
-          <div>
-            <span>03</span>
-            <strong>Deliver</strong>
-            <p>A driver completes the handoff safely.</p>
-          </div>
-        </div>
-      </section>
-      <div className="section-heading">
-        <h2>Find your workspace</h2>
-        <span className="eyebrow">ONE CONNECTED COMMUNITY</span>
-      </div>
-      <div className="workspace-links">
-        {[
-          {
-            path: 'donor',
-            title: 'I have food to share',
-            text: 'Post surplus and follow its journey.',
-            number: '01',
-          },
-          {
-            path: 'recipient',
-            title: 'We receive donations',
-            text: 'Review offers and manage acceptance.',
-            number: '02',
-          },
-          {
-            path: 'driver',
-            title: 'I make the connection',
-            text: 'Manage assignments and confirm delivery.',
-            number: '03',
-          },
-          {
-            path: 'operations',
-            title: 'I coordinate the work',
-            text: 'Monitor progress and resolve exceptions.',
-            number: '04',
-          },
-        ].map((item) => (
-          <Link key={item.path} to={'/' + item.path}>
-            <span className="eyebrow">{item.number}</span>
-            <h3>{item.title}</h3>
-            <p>{item.text}</p>
-          </Link>
-        ))}
-      </div>
-    </>
   );
 }

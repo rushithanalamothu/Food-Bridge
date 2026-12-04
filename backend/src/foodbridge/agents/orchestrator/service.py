@@ -579,10 +579,12 @@ class WorkflowService:
                     now + timedelta(seconds=min(30, 2**row.attempts) + random.random()),
                 )
 
-    def replay(self, actor, identifier, body, key):
+    def replay(self, actor, identifier, body, key, correlation_id=None):
         require_role(actor, "operator")
 
         def apply(session, now):
+            from foodbridge.applications.admin import record_admin_audit
+
             failure = session.get(TaskFailure, identifier)
             donation = locked_donation(session, failure.donation_id) if failure else None
             if donation is None or donation.donor_organization_id != actor.organization_id:
@@ -596,11 +598,28 @@ class WorkflowService:
                 or donation.version != row.input_version
             ):
                 conflict("replay_not_allowed")
+            previous_replays = failure.replay_count
             # Explicit extra budget, never erase attempts or effect identities.
             row.data = {**row.data, "extra_attempts": row.data.get("extra_attempts", 0) + 3}
             row.status, row.next_attempt_at, row.lease_until = "pending", now, None
             failure.replay_count += 1
             failure.replayed_at, failure.replayed_by = now, actor.user_id
+            record_admin_audit(
+                session,
+                actor_user_id=actor.user_id,
+                action="failure.replayed",
+                target_type="task_failure",
+                target_id=str(identifier),
+                before_state={"status": "failed", "replay_count": previous_replays},
+                after_state={
+                    "status": "pending",
+                    "replay_count": failure.replay_count,
+                    "donation_id": str(donation.id),
+                },
+                reason=body.reason,
+                correlation_id=correlation_id or uuid4(),
+                occurred_at=now,
+            )
             return {"failure_id": str(identifier), "step_id": str(row.id), "status": "queued"}
 
         return command(

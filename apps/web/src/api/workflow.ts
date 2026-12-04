@@ -13,17 +13,18 @@ import type {
 } from './generated/workflow';
 import type { ReservationRequest } from './generated/domain';
 import { IntakeApiError } from './intake';
-import { sessionHeaders } from './session';
+import { authHeaders, sessionHeaders } from './session';
 
+/** `role: null` sends an account-level request without workspace role or organization headers. */
 export async function workflowRequest<T>(
-  role: Role,
+  role: Role | null,
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     ...options,
     headers: {
-      ...sessionHeaders(role),
+      ...(role ? sessionHeaders(role) : authHeaders()),
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     },
@@ -74,7 +75,12 @@ export const getDecisions = (donation: string) =>
     `/operations/orchestrator/decisions?donation_id=${encodeURIComponent(donation)}`,
   );
 // Keep the same key for an uncertain response. A changed body is a new command.
-export async function command<T>(role: Role, path: string, body: unknown, key: string): Promise<T> {
+export async function command<T>(
+  role: Role | null,
+  path: string,
+  body: unknown,
+  key: string,
+): Promise<T> {
   return workflowRequest<T>(role, path, {
     method: 'POST',
     headers: { 'Idempotency-Key': key },
