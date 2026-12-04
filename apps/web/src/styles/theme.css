@@ -209,14 +209,16 @@ select:disabled {
   background: var(--color-surface-soft);
   color: var(--color-muted);
 }
-input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
-  min-height: 20px;
+input[type='checkbox'],
+input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
   padding: 0;
   margin: 2px 0 0;
   accent-color: var(--color-primary);
   flex-shrink: 0;
+  cursor: pointer;
 }
 .checkbox,
 .confirmation {

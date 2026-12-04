@@ -43,7 +43,23 @@
       "credentials": [
         {
           "type": "password",
-          "value": "foodbridge-local-only",
+          "value": "FoodBridge-Local-Only-1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "username": "platform-admin",
+      "enabled": true,
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "email": "admin@example.test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "FoodBridge-Admin-Local-1",
           "temporary": false
         }
       ]
@@ -51,7 +67,7 @@
   ],
   "loginTheme": "foodbridge-local",
   "displayName": "FoodBridge",
-  "displayNameHtml": "food<span>bridge</span><sup>\u25cf</sup>",
+  "displayNameHtml": "food<span>bridge</span><sup>●</sup>",
   "resetPasswordAllowed": true,
   "verifyEmail": true,
   "loginWithEmailAllowed": true,

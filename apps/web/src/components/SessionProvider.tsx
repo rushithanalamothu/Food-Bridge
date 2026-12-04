@@ -1,11 +1,19 @@
 import { Button } from './Button';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { setAccessToken, setOrganization, getOrganization } from '../api/session';
 import { getSession, getMemberships } from '../api/workflow';
-import type { Actor, Role, MembershipRead } from '../api/generated/workflow';
+import type {
+  AccountOrganizationRef,
+  Actor,
+  Role,
+  MembershipRead,
+  SessionMembership,
+} from '../api/generated/workflow';
+import { clearWorkspaceCache } from '../hooks/useWorkspace';
 import { Notice } from './Workspace';
+import { WorkspaceIcon } from './WorkspaceIcon';
 import { WorkspaceWelcome } from './WorkspaceWelcome';
 
 const env = import.meta.env;
@@ -36,6 +44,11 @@ type SessionControls = {
   org: string;
   setOrg: (value: string) => void;
   choices: MembershipRead[];
+  sessionMemberships: SessionMembership[];
+  displayName: string | undefined;
+  userId: string | undefined;
+  accountOrganization: AccountOrganizationRef | undefined;
+  platformAdmin: boolean;
   select: boolean;
   setSelect: (updater: (value: boolean) => boolean) => void;
   signedIn: boolean;
@@ -61,6 +74,11 @@ const SessionContext = createContext<SessionControls>({
   org: '',
   setOrg: () => {},
   choices: [],
+  sessionMemberships: [],
+  displayName: undefined,
+  userId: undefined,
+  accountOrganization: undefined,
+  platformAdmin: false,
   select: false,
   setSelect: () => {},
   signedIn: false,
@@ -75,8 +93,36 @@ const SessionContext = createContext<SessionControls>({
   applyOrg: () => {},
 });
 export const useSession = () => {
-  const { revision, actor } = useContext(SessionContext);
-  return { revision, actor };
+  const {
+    revision,
+    actor,
+    ready,
+    signedIn,
+    serverLogin,
+    registrationEnabled,
+    sessionMemberships,
+    displayName,
+    userId,
+    accountOrganization,
+    platformAdmin,
+    retryAccess,
+    signIn,
+  } = useContext(SessionContext);
+  return {
+    revision,
+    actor,
+    ready,
+    signedIn,
+    serverLogin,
+    registrationEnabled,
+    sessionMemberships,
+    displayName,
+    userId,
+    accountOrganization,
+    platformAdmin,
+    retryAccess,
+    signIn,
+  };
 };
 export function routeRole(path: string): Role | undefined {
   if (path.startsWith('/donor')) return 'donor';
@@ -89,6 +135,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const role = routeRole(location.pathname);
   const [revision, setRevision] = useState(0);
+  const [sessionRevision, setSessionRevision] = useState(0);
   const [ready, setReady] = useState(false);
   const [serverLogin, setServerLogin] = useState<boolean>();
   const [registrationEnabled, setRegistrationEnabled] = useState(false);
@@ -97,6 +144,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('');
   const [org, setOrg] = useState('');
   const [choices, setChoices] = useState<MembershipRead[]>([]);
+  const [sessionMemberships, setSessionMemberships] = useState<SessionMembership[]>([]);
+  const [displayName, setDisplayName] = useState<string>();
+  const [userId, setUserId] = useState<string>();
+  const [accountOrganization, setAccountOrganization] = useState<AccountOrganizationRef>();
+  const [platformAdmin, setPlatformAdmin] = useState(false);
   const [select, setSelect] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [authRedirect, setAuthRedirect] = useState<'login' | 'register' | null>(null);
@@ -118,8 +170,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       })
       .then((session) => {
         if (controller.signal.aborted) return;
+        const nextMemberships: SessionMembership[] = Array.isArray(session.memberships)
+          ? session.memberships
+          : [];
         setServerLogin(session.login_enabled === true);
         setRegistrationEnabled(session.registration_enabled === true);
+        setSessionMemberships((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextMemberships) ? prev : nextMemberships,
+        );
+        setDisplayName(typeof session.display_name === 'string' ? session.display_name : undefined);
+        setUserId(typeof session.user_id === 'string' ? session.user_id : undefined);
+        const nextOrganization =
+          session.organization && typeof session.organization.id === 'string'
+            ? (session.organization as AccountOrganizationRef)
+            : undefined;
+        setAccountOrganization((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextOrganization) ? prev : nextOrganization,
+        );
+        setPlatformAdmin(session.platform_admin === true);
         if (session.login_enabled) {
           setAccessToken();
           setSignedIn(session.authenticated === true);
@@ -132,7 +200,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // Fail closed: a session-service outage must not select a demo identity.
       });
     return () => controller.abort();
-  }, []);
+  }, [sessionRevision]);
   useEffect(() => {
     if (
       serverLogin === undefined ||
@@ -151,6 +219,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setRevision((v) => v + 1);
     };
     const expired = () => {
+      clearWorkspaceCache();
       setAccessToken();
       setActor(undefined);
       setSignedIn(false);
@@ -184,16 +253,52 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       manager.events.removeAccessTokenExpired(expired);
     };
   }, [serverLogin]);
+  const knownRoleMemberships =
+    serverLogin && signedIn && role ? sessionMemberships.filter((item) => item.role === role) : [];
+  if (knownRoleMemberships.length === 1) {
+    const singleOrg = knownRoleMemberships[0].organization_id;
+    if (getOrganization() !== singleOrg) {
+      setOrganization(singleOrg);
+    }
+  }
   useEffect(() => {
     if (!ready || !role || (serverLogin && !signedIn)) {
       setActor(undefined);
       return;
     }
     const controller = new AbortController();
-    setActor(undefined);
     setError('');
     setSelect(false);
-    setAccessMissing(false);
+    const knownOptions = serverLogin ? sessionMemberships.filter((item) => item.role === role) : [];
+    if (knownOptions.length === 1) {
+      const targetOrg = knownOptions[0].organization_id;
+      setAccessMissing(false);
+      setChoices(
+        knownOptions.map((item) => ({
+          user_id: actor?.user_id ?? '',
+          organization_id: item.organization_id,
+          organization_name: item.organization_name,
+          role: item.role,
+        })),
+      );
+      setOrg(targetOrg);
+      setOrganization(targetOrg);
+      setResolvedScope(`${role}:${revision}`);
+      void getSession(role, controller.signal)
+        .then((value) => {
+          if (!controller.signal.aborted && value) setActor(value);
+        })
+        .catch((e) => {
+          if (!controller.signal.aborted) {
+            if (e.status === 401) setSignedIn(false);
+            else if (e.status === 403) setAccessMissing(true);
+            else setError(e.message);
+            setSelect(e.code === 'membership_selection_required');
+          }
+        });
+      return () => controller.abort();
+    }
+    setActor(undefined);
     void getMemberships(role)
       .then((memberships) => {
         if (controller.signal.aborted) return;
@@ -205,6 +310,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           setOrganization();
           return;
         }
+        setAccessMissing(false);
         const current = getOrganization();
         const next = options.some((item) => item.organization_id === current)
           ? current
@@ -214,8 +320,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setOrg(next ?? '');
         if (next !== current) {
           setOrganization(next);
-          setRevision((v) => v + 1);
-          return;
         }
         return getSession(role, controller.signal);
       })
@@ -233,7 +337,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted) setResolvedScope(`${role}:${revision}`);
       });
     return () => controller.abort();
-  }, [ready, role, revision, serverLogin, signedIn]);
+  }, [ready, role, revision, serverLogin, signedIn, sessionMemberships]);
   async function signIn(intent: 'login' | 'register' = 'login') {
     setError('');
     setAuthRedirect(intent);
@@ -263,11 +367,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const response = await fetch('/api/v1/auth/logout', { method: 'POST' });
         if (!response.ok) throw new Error('logout_failed');
       } else await manager?.removeUser();
+      clearWorkspaceCache();
       setAccessToken();
       setOrganization();
       setSignedIn(false);
       setActor(undefined);
       setChoices([]);
+      setSessionMemberships([]);
+      setDisplayName(undefined);
+      setUserId(undefined);
+      setAccountOrganization(undefined);
+      setPlatformAdmin(false);
+      setSessionRevision((v) => v + 1);
       setRevision((v) => v + 1);
     } catch {
       setError('Sign-out could not be completed. Please retry.');
@@ -289,6 +400,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         org,
         setOrg,
         choices,
+        sessionMemberships,
+        displayName,
+        userId,
+        accountOrganization,
+        platformAdmin,
         select,
         setSelect,
         signedIn,
@@ -299,7 +415,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         welcome,
         signIn,
         signOut,
-        retryAccess: () => setRevision((value) => value + 1),
+        retryAccess: () => {
+          setSessionRevision((value) => value + 1);
+          setRevision((value) => value + 1);
+        },
         applyOrg: () => {
           setOrganization(org);
           setRevision((v) => v + 1);
@@ -311,10 +430,55 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function WorkspaceNav() {
+  const { serverLogin, signedIn, sessionMemberships, platformAdmin } = useContext(SessionContext);
+  const allWorkspaces: { path: string; label: string; icon: string; role: Role }[] = [
+    { path: 'donor', label: 'Donor', icon: 'donor', role: 'donor' },
+    { path: 'recipient', label: 'Receiver', icon: 'recipient', role: 'recipient' },
+    { path: 'driver', label: 'Driver', icon: 'driver', role: 'driver' },
+    { path: 'operations', label: 'Operations', icon: 'operator', role: 'operator' },
+  ];
+  const grantedRoles = new Set(sessionMemberships.map((item) => item.role));
+  const signedInWithServer = Boolean(serverLogin && signedIn);
+  // A platform administrator manages accounts; they see only the workspaces they were granted.
+  const visibleWorkspaces = signedInWithServer
+    ? grantedRoles.size > 0 || platformAdmin
+      ? allWorkspaces.filter((item) => grantedRoles.has(item.role))
+      : allWorkspaces.filter((item) => item.role !== 'operator')
+    : allWorkspaces;
+  // The login-free local demo has no accounts; its seeded operator acts as administrator.
+  const showAdmin = signedInWithServer ? platformAdmin : serverLogin === false && !manager;
+
+  return (
+    <nav className="workspace-nav" aria-label="Workspace">
+      {serverLogin && signedIn && (
+        <NavLink to="/" end>
+          <WorkspaceIcon name="home" />
+          Dashboard
+        </NavLink>
+      )}
+      {visibleWorkspaces.map((item) => (
+        <NavLink key={item.path} to={'/' + item.path}>
+          <WorkspaceIcon name={item.icon} />
+          {item.label}
+        </NavLink>
+      ))}
+      {showAdmin && (
+        <NavLink to="/admin">
+          <WorkspaceIcon name="admin" />
+          Admin
+        </NavLink>
+      )}
+    </nav>
+  );
+}
+
 export function HeaderAccountControls() {
   const {
     actor,
+    accountOrganization,
     choices,
+    sessionMemberships,
     role,
     serverLogin,
     registrationEnabled,
@@ -326,9 +490,14 @@ export function HeaderAccountControls() {
     signIn,
     signOut,
   } = useContext(SessionContext);
-  const orgName = actor
-    ? choices.find((choice) => choice.organization_id === actor.organization_id)?.organization_name
-    : undefined;
+  const matchingSessionOrg = role ? sessionMemberships.filter((item) => item.role === role) : [];
+  const orgName =
+    (actor
+      ? choices.find((choice) => choice.organization_id === actor.organization_id)
+          ?.organization_name
+      : undefined) ??
+    (matchingSessionOrg.length === 1 ? matchingSessionOrg[0].organization_name : undefined) ??
+    (signedIn ? accountOrganization?.name : undefined);
   return (
     <div className="header-actions">
       {orgName && <span className="header-org">{orgName}</span>}
@@ -375,6 +544,7 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
     org,
     setOrg,
     choices,
+    sessionMemberships,
     select,
     signedIn,
     authRedirect,
@@ -384,7 +554,13 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
     signIn,
     retryAccess,
     applyOrg,
+    accountOrganization,
   } = useContext(SessionContext);
+  const preResolved =
+    Boolean(role) &&
+    serverLogin === true &&
+    signedIn &&
+    sessionMemberships.filter((item) => item.role === role).length === 1;
   return (
     <>
       {select && (
@@ -420,8 +596,14 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
             ' Organization sign-in has not been configured for this installation.'}
         </Notice>
       )}
-      {!ready || (role && (!serverLogin || signedIn) && resolvedScope !== `${role}:${revision}`) ? (
-        <p role="status">Loading your workspace…</p>
+      {!ready ||
+      (role &&
+        (!serverLogin || signedIn) &&
+        !preResolved &&
+        resolvedScope !== `${role}:${revision}`) ? (
+        <p role="status" className="loading-status">
+          Loading your workspace…
+        </p>
       ) : serverLogin && !signedIn && role ? (
         <WorkspaceWelcome
           role={role}
@@ -433,10 +615,17 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
         <section className="access-pending" aria-labelledby="access-title">
           <p className="eyebrow">Organization access</p>
           <h1 id="access-title">You’re signed in. Workspace access is next.</h1>
-          <p>
-            Your account does not have organization access to this workspace yet. Ask your
-            FoodBridge coordinator to assign the appropriate role.
-          </p>
+          {serverLogin && signedIn && !accountOrganization ? (
+            <p>
+              First tell us which organization you’re with on your dashboard. A FoodBridge
+              administrator then assigns your workspace role there.
+            </p>
+          ) : (
+            <p>
+              Your account does not have organization access to this workspace yet. Ask your
+              FoodBridge coordinator to assign the appropriate role.
+            </p>
+          )}
           <p className="muted">
             Creating or verifying an account does not grant access to donations, recipient details
             or driver assignments.
@@ -444,7 +633,9 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
           <div className="actions">
             <Button onClick={retryAccess}>Check access again</Button>
             <Link className="fb-button fb-button--secondary" to="/">
-              Back to home
+              {serverLogin && signedIn && !accountOrganization
+                ? 'Choose your organization'
+                : 'Back to home'}
             </Link>
           </div>
         </section>

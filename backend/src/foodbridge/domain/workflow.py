@@ -3,7 +3,7 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
 from foodbridge.domain.contracts import (
     Contract,
@@ -33,12 +33,61 @@ class SessionMembership(Contract):
     role: Role
 
 
+class AccountOrganizationRef(Contract):
+    """The organization an account belongs to. Membership roles are granted separately."""
+
+    id: UUID
+    name: str
+    active: bool
+    needs_review: bool = False
+
+
 class BrowserSessionRead(Contract):
     authenticated: bool
     login_enabled: bool
     registration_enabled: bool = False
     mode: Literal["oidc", "local_demo"] | None = None
+    user_id: UUID | None = None
+    display_name: str | None = None
+    platform_admin: bool = False
+    organization: AccountOrganizationRef | None = None
     memberships: list[SessionMembership]
+
+
+class OrganizationChoice(Contract):
+    id: UUID
+    name: str
+
+
+class OrganizationChoiceList(Contract):
+    items: list[OrganizationChoice]
+
+
+class NewOrganizationRequest(Contract):
+    name: str = Field(min_length=2, max_length=200)
+    address: str = Field(min_length=3, max_length=500)
+    timezone: str = Field(min_length=2, max_length=100)
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+
+
+class AccountOrganizationUpdate(Contract):
+    """Join an existing organization or add a new one; exactly one of the two."""
+
+    organization_id: UUID | None = None
+    new_organization: NewOrganizationRequest | None = None
+
+    @model_validator(mode="after")
+    def exactly_one_choice(self):
+        if (self.organization_id is None) == (self.new_organization is None):
+            raise ValueError("Choose an existing organization or add a new one, not both.")
+        return self
+
+
+class AccountOrganizationRead(Contract):
+    organization: AccountOrganizationRef | None = None
+    # Members choose their organization only until an administrator grants them a role.
+    can_change: bool
 
 
 class DriverOriginUpdate(Contract):
@@ -220,6 +269,179 @@ class HistoryPage(Contract):
     next_version: int | None = None
 
 
+class DonorDashboardSummary(Contract):
+    active_donations_count: int = Field(ge=0)
+    delivered_count: int = Field(ge=0)
+    delivered_kg: float = Field(ge=0)
+    recent_donations: list[DonationRead] = Field(default_factory=list)
+
+
+class RecipientDashboardSummary(Contract):
+    pending_offers_count: int = Field(ge=0)
+    active_reservations_count: int = Field(ge=0)
+    received_count: int = Field(ge=0)
+    received_kg: float = Field(ge=0)
+    pending_offers: list[OfferRead] = Field(default_factory=list)
+
+
+class DriverDashboardSummary(Contract):
+    active_pickups_count: int = Field(ge=0)
+    completed_deliveries_count: int = Field(ge=0)
+    active_pickups: list[PickupRead] = Field(default_factory=list)
+
+
+class OperationsDashboardSummary(Contract):
+    total_organizations: int = Field(ge=0)
+    active_organizations: int = Field(ge=0)
+    total_users: int = Field(ge=0)
+    pending_users_count: int = Field(ge=0)
+    open_failures_count: int = Field(ge=0)
+    active_donations_count: int = Field(ge=0)
+    delivered_kg: float = Field(ge=0)
+
+
+class HomeDashboardRead(Contract):
+    display_name: str
+    platform_admin: bool = False
+    memberships: list[SessionMembership] = Field(default_factory=list)
+    donor: DonorDashboardSummary | None = None
+    recipient: RecipientDashboardSummary | None = None
+    driver: DriverDashboardSummary | None = None
+    operations: OperationsDashboardSummary | None = None
+
+
+class AdminContactSummary(Contract):
+    email: str
+    enabled: bool
+    version: int
+    updated_at: AwareDatetime
+
+
+class AdminUserRead(Contract):
+    id: UUID
+    oidc_subject: str
+    display_name: str
+    active: bool
+    platform_admin: bool
+    organization: AccountOrganizationRef | None = None
+    memberships: list[SessionMembership] = Field(default_factory=list)
+    notification_contact: AdminContactSummary | None = None
+
+
+class AdminUserList(Contract):
+    items: list[AdminUserRead]
+
+
+class AdminMembershipGrant(Contract):
+    organization_id: UUID
+    role: Role
+    reason: str | None = Field(default=None, max_length=250)
+
+
+class AdminMembershipRevoke(Contract):
+    organization_id: UUID
+    role: Role
+    reason: str | None = Field(default=None, max_length=250)
+
+
+class AdminUserStatusUpdate(Contract):
+    active: bool
+    platform_admin: bool | None = None
+    reason: str | None = Field(default=None, max_length=250)
+
+
+class AdminContactUpdate(Contract):
+    email: str = Field(min_length=3, max_length=254)
+    enabled: bool = True
+    consent_attested: Literal[True]
+    reason: str | None = Field(default=None, max_length=250)
+
+
+class AdminOrganizationRead(Contract):
+    id: UUID
+    name: str
+    address: str
+    timezone: str
+    latitude: float
+    longitude: float
+    active: bool
+    member_count: int = Field(ge=0)
+    roles_present: list[Role] = Field(default_factory=list)
+    has_recipient_profile: bool = False
+    recipient_verified: bool = False
+    driver_count: int = Field(ge=0)
+    donation_count: int = Field(ge=0)
+    needs_review: bool = False
+    registered_by_display_name: str | None = None
+
+
+class AdminOrganizationList(Contract):
+    items: list[AdminOrganizationRead]
+
+
+class AdminOrganizationCreate(Contract):
+    name: str = Field(min_length=2, max_length=200)
+    address: str = Field(min_length=3, max_length=500)
+    timezone: str = Field(min_length=2, max_length=100)
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    reason: str | None = Field(default=None, max_length=250)
+
+
+class AdminOrganizationStatusUpdate(Contract):
+    active: bool
+    reason: str | None = Field(default=None, max_length=250)
+
+
+class AdminAuditLogRead(Contract):
+    id: UUID
+    actor_user_id: UUID
+    actor_display_name: str
+    action: str
+    target_type: str
+    target_id: str
+    before_state: dict[str, object] | None = None
+    after_state: dict[str, object] | None = None
+    reason: str | None = None
+    correlation_id: UUID
+    occurred_at: AwareDatetime
+
+
+class AdminAuditLogPage(Contract):
+    items: list[AdminAuditLogRead]
+    next_cursor: str | None = None
+
+
+ServiceState = Literal["ok", "degraded", "unavailable", "not_configured"]
+
+
+class ServiceHealthItem(Contract):
+    name: str
+    status: ServiceState
+    detail: str = ""
+
+
+class AgentQueueHealth(Contract):
+    queue: Literal["intake", "matching", "orchestrator", "reservation"]
+    queue_depth: int = Field(ge=0)
+    workers_online: int = Field(ge=0)
+    status: ServiceState
+
+
+class SystemHealthRead(Contract):
+    overall_status: ServiceState
+    api_version: str
+    checked_at: AwareDatetime
+    services: list[ServiceHealthItem]
+    agents: list[AgentQueueHealth]
+    outbox_pending: int = Field(ge=0)
+    workflow_overdue_seconds: float = Field(ge=0)
+    steps_by_status: dict[str, int] = Field(default_factory=dict)
+    notifications_by_status: dict[str, int] = Field(default_factory=dict)
+    open_failures: int = Field(ge=0)
+    grafana_url: str | None = None
+
+
 OperationsDonationPage = DonationBoard
 
 
@@ -252,3 +474,19 @@ class WorkflowContracts(Contract):
     receiving_profile_update: ReceivingProfileUpdate
     reservation_detail: ReservationDetail
     reservation_page: ReservationPage
+    home_dashboard: HomeDashboardRead
+    admin_user_list: AdminUserList
+    admin_user: AdminUserRead
+    admin_membership_grant: AdminMembershipGrant
+    admin_membership_revoke: AdminMembershipRevoke
+    admin_user_status_update: AdminUserStatusUpdate
+    admin_contact_update: AdminContactUpdate
+    admin_organization_list: AdminOrganizationList
+    admin_organization: AdminOrganizationRead
+    admin_organization_create: AdminOrganizationCreate
+    admin_organization_status_update: AdminOrganizationStatusUpdate
+    admin_audit_log_page: AdminAuditLogPage
+    system_health: SystemHealthRead
+    account_organization: AccountOrganizationRead
+    account_organization_update: AccountOrganizationUpdate
+    organization_choices: OrganizationChoiceList

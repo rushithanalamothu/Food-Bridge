@@ -1,23 +1,60 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Role, EventEnvelope } from '../api/generated/workflow';
+import { getOrganization } from '../api/session';
 import { connectStream, type Connection } from '../api/stream';
 
+const CONNECTING_GRACE_MS = 1000;
+const workspaceCache = new Map<string, unknown>();
+const panelCache = new Map<string, unknown>();
+
+export function getCachedPanel<T>(key: string): T | undefined {
+  return panelCache.get(key) as T | undefined;
+}
+
+export function setCachedPanel<T>(key: string, value: T): void {
+  panelCache.set(key, value);
+}
+
+export function clearWorkspaceCache(): void {
+  workspaceCache.clear();
+  panelCache.clear();
+}
+
 export function useWorkspace<T>(role: Role, load: () => Promise<T>) {
-  const [data, setData] = useState<T>();
+  const cacheKey = `${role}:${getOrganization() ?? ''}`;
+  const initial = workspaceCache.get(cacheKey) as T | undefined;
+  const [data, setData] = useState<T | undefined>(initial);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [connection, setConnection] = useState<Connection>('connecting');
+  const [loading, setLoading] = useState(initial === undefined);
+  const [connection, setConnection] = useState<Connection>(initial ? 'live' : 'connecting');
   const [events, setEvents] = useState<EventEnvelope[]>([]);
-  const [updated, setUpdated] = useState<Date>();
+  const [updated, setUpdated] = useState<Date | undefined>(initial ? new Date() : undefined);
   const [snapshotVersion, setSnapshotVersion] = useState(0);
   const generation = useRef(0);
   const mounted = useRef(false);
+  const connectingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Every workspace switch reopens the event stream, which normally becomes live within a few
+  // frames. Delay only that initial "connecting" state so it does not flash on each switch;
+  // reconnecting, offline and signed-out states are shown immediately.
+  const applyConnection = useCallback((next: Connection) => {
+    clearTimeout(connectingTimer.current);
+    connectingTimer.current = undefined;
+    if (next === 'connecting') {
+      connectingTimer.current = setTimeout(() => {
+        connectingTimer.current = undefined;
+        if (mounted.current) setConnection('connecting');
+      }, CONNECTING_GRACE_MS);
+      return;
+    }
+    setConnection(next);
+  }, []);
   const refresh = useCallback(async () => {
     const run = ++generation.current;
     try {
       const next = await load();
       if (mounted.current && run === generation.current) {
+        workspaceCache.set(`${role}:${getOrganization() ?? ''}`, next);
         setData(next);
         setSnapshotVersion((version) => version + 1);
         setUpdated(new Date());
@@ -29,7 +66,7 @@ export function useWorkspace<T>(role: Role, load: () => Promise<T>) {
     } finally {
       if (mounted.current && run === generation.current) setLoading(false);
     }
-  }, [load]);
+  }, [load, role]);
   useEffect(() => {
     mounted.current = true;
     void refresh();
@@ -47,7 +84,7 @@ export function useWorkspace<T>(role: Role, load: () => Promise<T>) {
             void refresh();
           }, 150);
       },
-      setConnection,
+      applyConnection,
     );
     const onFocus = () => void refresh();
     window.addEventListener('focus', onFocus);
@@ -55,10 +92,11 @@ export function useWorkspace<T>(role: Role, load: () => Promise<T>) {
       mounted.current = false;
       generation.current++;
       clearTimeout(timer);
+      clearTimeout(connectingTimer.current);
       stop();
       window.removeEventListener('focus', onFocus);
     };
-  }, [role, refresh]);
+  }, [role, refresh, applyConnection]);
   return {
     events,
     data,

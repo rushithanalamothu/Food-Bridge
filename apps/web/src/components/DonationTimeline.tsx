@@ -43,7 +43,11 @@ function TimelineContent({ role, id, version, onClose }: TimelineProps) {
         </Button>
       </div>
       {error && <Notice error>{error}</Notice>}
-      {!detail && !error && <p role="status">Loading history…</p>}
+      {!detail && !error && (
+        <p role="status" className="loading-status">
+          Loading history…
+        </p>
+      )}
       {detail && (
         <>
           <StatusBadge status={detail.donation.status} />

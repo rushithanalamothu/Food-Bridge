@@ -2,7 +2,7 @@
 
 from uuid import NAMESPACE_URL, uuid5
 
-from provision_member import provision
+from provision_member import provision, provision_platform_admin
 from seed_workflow_demo import seed
 from sqlalchemy import select
 
@@ -11,6 +11,10 @@ from foodbridge.db.models import User
 from foodbridge.db.session import session_factory
 from foodbridge.db.workflow_models import Driver, NotificationContact
 from foodbridge.settings import Settings
+
+# Keycloak user ids from deploy/keycloak/local-realm.json.
+MEMBER_SUBJECT = "11111111-1111-4111-8111-111111111111"  # tej-demo: organization roles only
+PLATFORM_ADMIN_SUBJECT = "22222222-2222-4222-8222-222222222222"  # platform-admin: no org roles
 
 
 def run(settings):
@@ -31,14 +35,26 @@ def run(settings):
         )
         oidc_user_id = provision(
             settings,
-            subject="11111111-1111-4111-8111-111111111111",
+            subject=MEMBER_SUBJECT,
             organization_id=org,
             role=role,
             display_name="Synthetic Keycloak user",
             email="tej@example.test",
             consent=True,
         )
+    # Administration is a separate account. The member above keeps its organization roles
+    # (including an operator workspace for its own kitchen) but cannot grant roles or manage
+    # other organizations; only the platform administrator can.
+    provision_platform_admin(
+        settings,
+        subject=PLATFORM_ADMIN_SUBJECT,
+        display_name="Platform Admin",
+        email="admin@example.test",
+        consent=True,
+    )
     with session_factory(settings.database_url).begin() as session:
+        member = session.scalar(select(User).where(User.oidc_subject == MEMBER_SUBJECT))
+        member.platform_admin = False
         # Associate the synthetic assignment driver with the real OIDC test identity.
         # This stack is isolated; the ordinary demo stack/identities are untouched.
         driver = session.scalar(

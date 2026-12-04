@@ -1,7 +1,8 @@
 import { WorkflowProgress } from '../../components/WorkflowProgress';
 import { Button } from '../../components/Button';
 import { DonationTimeline } from '../../components/DonationTimeline';
-import { useWorkspace, useCommand } from '../../hooks/useWorkspace';
+import { getOrganization } from '../../api/session';
+import { getCachedPanel, setCachedPanel, useCommand, useWorkspace } from '../../hooks/useWorkspace';
 import {
   WorkspaceHeader,
   Notice,
@@ -44,25 +45,31 @@ function errorText(error: unknown) {
 }
 
 export function DonorPage() {
+  const setupCacheKey = `donor-setup:${getOrganization() ?? ''}`;
+  const cachedSetup = getCachedPanel<{ identity: DonorIdentity; policy: IntakePolicy }>(
+    setupCacheKey,
+  );
   const dashboard = useWorkspace('donor', listDonations);
   const latestSnapshot = useRef(dashboard.data);
   latestSnapshot.current = dashboard.data;
   const cancellation = useCommand();
-  const [nextCursor, setNextCursor] = useState<string | null>();
+  const [nextCursor, setNextCursor] = useState<string | null | undefined>(
+    dashboard.data?.next_cursor,
+  );
   const [paging, setPaging] = useState(false);
   const [notice, setNotice] = useState('');
   const [history, setHistory] = useState<string>();
-  const [identity, setIdentity] = useState<DonorIdentity>();
+  const [identity, setIdentity] = useState<DonorIdentity | undefined>(cachedSetup?.identity);
   const [setupAttempt, setSetupAttempt] = useState(0);
-  const [setupLoading, setSetupLoading] = useState(true);
+  const [setupLoading, setSetupLoading] = useState(!cachedSetup);
   const [setupError, setSetupError] = useState('');
   const [recoveryAttempt, setRecoveryAttempt] = useState(0);
   const [recovering, setRecovering] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
   const [draft, setDraft] = useState<DraftRead>();
   const [posted, setPosted] = useState<IntakeDonationRead>();
-  const [recent, setRecent] = useState<IntakeDonationRead[]>([]);
-  const [policy, setPolicy] = useState<IntakePolicy>();
+  const [recent, setRecent] = useState<IntakeDonationRead[]>(dashboard.data?.items ?? []);
+  const [policy, setPolicy] = useState<IntakePolicy | undefined>(cachedSetup?.policy);
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -117,11 +124,13 @@ export function DonorPage() {
 
   useEffect(() => {
     let active = true;
-    setSetupLoading(true);
+    const key = `donor-setup:${getOrganization() ?? ''}`;
+    if (!getCachedPanel(key) || setupAttempt > 0) setSetupLoading(true);
     setSetupError('');
     void Promise.all([getDonorIdentity(), getIntakePolicy()])
       .then(([donor, configured]) => {
         if (active) {
+          setCachedPanel(key, { identity: donor, policy: configured });
           setPolicy(configured);
           setIdentity(donor);
         }
@@ -364,7 +373,7 @@ export function DonorPage() {
         title={posted ? 'Donation posted' : 'Post today’s surplus'}
         {...dashboard}
         refresh={refreshWorkspace}
-        loading={dashboard.loading || setupLoading}
+        loading={dashboard.loading || (setupLoading && !identity)}
       />
       <WorkflowProgress
         steps={['Describe', 'Review', 'Post']}
@@ -411,7 +420,11 @@ export function DonorPage() {
         </p>
       )}
       {error && <Notice error>{error}</Notice>}
-      {setupLoading && !identity && <p role="status">Loading donor details…</p>}
+      {setupLoading && !identity && (
+        <p role="status" className="loading-status">
+          Loading donor details…
+        </p>
+      )}
       {setupError && (
         <div role="alert" className="notice error">
           {setupError}
@@ -425,7 +438,9 @@ export function DonorPage() {
         </div>
       )}
       {recovering && (
-        <p role="status">Loading your saved draft… You can start a new donation while it loads.</p>
+        <p role="status" className="loading-status">
+          Loading your saved draft… You can start a new donation while it loads.
+        </p>
       )}
       {recoveryError && (
         <div role="alert" className="notice error">

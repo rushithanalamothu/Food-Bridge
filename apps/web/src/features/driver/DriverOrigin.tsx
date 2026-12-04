@@ -3,13 +3,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DriverOriginRead, DriverOriginUpdate } from '../../api/generated/workflow';
 import { getDriverOrigin, saveDriverOrigin } from '../../api/workflow';
 import { IntakeApiError } from '../../api/intake';
-import { useCommand } from '../../hooks/useWorkspace';
+import { getOrganization } from '../../api/session';
+import { getCachedPanel, setCachedPanel, useCommand } from '../../hooks/useWorkspace';
 import { Notice, formatTime, useNow } from '../../components/Workspace';
 
 export function DriverOrigin() {
-  const [value, setValue] = useState<DriverOriginRead>();
+  const cacheKey = `driver-origin:${getOrganization() ?? ''}`;
+  const cached = getCachedPanel<DriverOriginRead>(cacheKey);
+  const [value, setValue] = useState<DriverOriginRead | undefined>(cached);
   const [baseline, setBaseline] = useState<DriverOriginRead>();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -17,16 +20,18 @@ export function DriverOrigin() {
   const mounted = useRef(false);
   const action = useCommand();
   const now = useNow();
-  const load = useCallback(async () => {
+  const load = useCallback(async (manual = false) => {
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
-    setLoading(true);
+    const key = `driver-origin:${getOrganization() ?? ''}`;
+    if (manual || !getCachedPanel(key)) setLoading(true);
     setError('');
     setMessage('');
     try {
       const next = await getDriverOrigin(request.signal);
       if (request.signal.aborted || !mounted.current) return;
+      setCachedPanel(key, next);
       setValue(next);
       setConflict(false);
       return next;
@@ -103,7 +108,11 @@ export function DriverOrigin() {
         Share your current starting point for pickup matching. Coordinates are used for routing;
         entering an address does not look up its coordinates. This is a self-reported location.
       </p>
-      {loading && <p role="status">Loading starting point…</p>}
+      {loading && (
+        <p role="status" className="loading-status">
+          Loading starting point…
+        </p>
+      )}
       {message && <Notice tone="success">{message}</Notice>}
       {error && <Notice error>{error}</Notice>}
       {!loading && value && (

@@ -90,7 +90,11 @@ export function DriverPage() {
       />
       <DriverOrigin />
       <h2>Your assignments</h2>
-      {view.loading && <p role="status">Loading assignments…</p>}
+      {view.loading && !view.data && (
+        <p role="status" className="loading-status">
+          Loading assignments…
+        </p>
+      )}
       {view.data && !pickups.length && (
         <EmptyState title="You’re all caught up">
           New assignments will appear here automatically. Availability changes are managed by your

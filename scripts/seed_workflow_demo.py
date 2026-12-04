@@ -50,7 +50,13 @@ def seed(settings):
                 session.flush()
             if session.scalar(select(User.id).where(User.oidc_subject == subject)) is None:
                 session.add(
-                    User(id=user_id, oidc_subject=subject, display_name=f"Demo {role}", active=True)
+                    User(
+                        id=user_id,
+                        oidc_subject=subject,
+                        display_name=f"Demo {role}",
+                        active=True,
+                        platform_admin=role == "operator",
+                    )
                 )
                 session.flush()
                 session.add(Membership(user_id=user_id, organization_id=org_id, role=role))

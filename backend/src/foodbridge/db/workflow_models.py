@@ -237,3 +237,19 @@ class NotificationContact(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     __table_args__ = (CheckConstraint("version >= 1", name="version_positive"),)
+
+
+class AdminAuditLog(Base):
+    """Immutable audit trail for platform administration and operator recovery actions."""
+
+    __tablename__ = "admin_audit_logs"
+    id: Mapped[UUID] = mapped_column(PGUUID, primary_key=True, default=uuid4)
+    actor_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    action: Mapped[str] = mapped_column(String(80), index=True)
+    target_type: Mapped[str] = mapped_column(String(40))
+    target_id: Mapped[str] = mapped_column(String(120))
+    before_state: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    after_state: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(250), nullable=True)
+    correlation_id: Mapped[UUID] = mapped_column(PGUUID)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

@@ -360,6 +360,10 @@ def test_registration_uses_standard_prompt_and_requires_explicit_capability(brow
     assert params["code_challenge_method"] == ["S256"]
     state = params["state"][0]
     assert json.loads(env.redis.get(browser.key("login", state)))["return_to"] == "/driver"
+    # The admin console is a valid sign-in destination; it still re-checks admin rights.
+    response = env.client.get("/api/v1/auth/login?return_to=/admin", follow_redirects=False)
+    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    assert json.loads(env.redis.get(browser.key("login", state)))["return_to"] == "/admin"
     assert (
         env.client.get("/api/v1/auth/login?intent=arbitrary", follow_redirects=False).status_code
         == 422

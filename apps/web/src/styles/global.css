@@ -147,6 +147,24 @@ h3 {
 .connection-dot.signed_out {
   background: var(--color-danger);
 }
+/* Set by boot.ts during a full page load until the first screen's data has arrived. */
+.fb-booting .app-shell {
+  visibility: hidden;
+}
+/* Loading and initial-connection messages appear only when waiting is noticeable. Fast loads
+   finish before the reveal, so switching workspaces does not flash a placeholder. The element
+   keeps its space while hidden, so nothing shifts when it appears. */
+.loading-status {
+  animation: loading-status-reveal 0s linear 400ms both;
+}
+@keyframes loading-status-reveal {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -514,4 +532,17 @@ dd {
 }
 #content:focus {
   outline: none;
+}
+.role-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.dashboard-section {
+  margin-top: 28px;
+}
+.dashboard-pending {
+  margin: 24px 0;
 }

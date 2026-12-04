@@ -31,6 +31,12 @@ class Organization(Base):
     timezone: Mapped[str] = mapped_column(String(100))
     location = mapped_column(Geography("POINT", srid=4326, spatial_index=True), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Added by a member after signing in (not by an administrator) and not yet reviewed.
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    registered_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", name="fk_organizations_registered_by_user_id", use_alter=True),
+        nullable=True,
+    )
 
 
 class User(Base):
@@ -39,6 +45,11 @@ class User(Base):
     oidc_subject: Mapped[str] = mapped_column(String(500), unique=True)
     display_name: Mapped[str] = mapped_column(String(200))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # The organization the person joined or added. It grants no role by itself.
+    organization_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organizations.id", name="fk_users_organization_id"), nullable=True, index=True
+    )
 
 
 class Membership(Base):

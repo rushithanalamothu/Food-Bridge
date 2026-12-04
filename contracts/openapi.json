@@ -1,6 +1,91 @@
 {
   "components": {
     "schemas": {
+      "AccountOrganizationRead": {
+        "additionalProperties": false,
+        "properties": {
+          "can_change": {
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountOrganizationRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "can_change"
+        ],
+        "title": "AccountOrganizationRead",
+        "type": "object"
+      },
+      "AccountOrganizationRef": {
+        "additionalProperties": false,
+        "description": "The organization an account belongs to. Membership roles are granted separately.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs_review": {
+            "default": false,
+            "title": "Needs Review",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active"
+        ],
+        "title": "AccountOrganizationRef",
+        "type": "object"
+      },
+      "AccountOrganizationUpdate": {
+        "additionalProperties": false,
+        "description": "Join an existing organization or add a new one; exactly one of the two.",
+        "properties": {
+          "new_organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewOrganizationRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          }
+        },
+        "title": "AccountOrganizationUpdate",
+        "type": "object"
+      },
       "Actor": {
         "additionalProperties": false,
         "properties": {
@@ -33,12 +118,644 @@
         "title": "Actor",
         "type": "object"
       },
+      "AdminAuditLogPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminAuditLogRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AdminAuditLogPage",
+        "type": "object"
+      },
+      "AdminAuditLogRead": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_display_name": {
+            "title": "Actor Display Name",
+            "type": "string"
+          },
+          "actor_user_id": {
+            "format": "uuid",
+            "title": "Actor User Id",
+            "type": "string"
+          },
+          "after_state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After State"
+          },
+          "before_state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before State"
+          },
+          "correlation_id": {
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actor_user_id",
+          "actor_display_name",
+          "action",
+          "target_type",
+          "target_id",
+          "correlation_id",
+          "occurred_at"
+        ],
+        "title": "AdminAuditLogRead",
+        "type": "object"
+      },
+      "AdminContactSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "email",
+          "enabled",
+          "version",
+          "updated_at"
+        ],
+        "title": "AdminContactSummary",
+        "type": "object"
+      },
+      "AdminContactUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "consent_attested": {
+            "const": true,
+            "title": "Consent Attested",
+            "type": "boolean"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "email",
+          "consent_attested"
+        ],
+        "title": "AdminContactUpdate",
+        "type": "object"
+      },
+      "AdminMembershipGrant": {
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "enum": [
+              "donor",
+              "recipient",
+              "driver",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "organization_id",
+          "role"
+        ],
+        "title": "AdminMembershipGrant",
+        "type": "object"
+      },
+      "AdminMembershipRevoke": {
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "enum": [
+              "donor",
+              "recipient",
+              "driver",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "organization_id",
+          "role"
+        ],
+        "title": "AdminMembershipRevoke",
+        "type": "object"
+      },
+      "AdminOrganizationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Address",
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "timezone": {
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "timezone",
+          "latitude",
+          "longitude"
+        ],
+        "title": "AdminOrganizationCreate",
+        "type": "object"
+      },
+      "AdminOrganizationList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminOrganizationRead"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AdminOrganizationList",
+        "type": "object"
+      },
+      "AdminOrganizationRead": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "donation_count": {
+            "minimum": 0.0,
+            "title": "Donation Count",
+            "type": "integer"
+          },
+          "driver_count": {
+            "minimum": 0.0,
+            "title": "Driver Count",
+            "type": "integer"
+          },
+          "has_recipient_profile": {
+            "default": false,
+            "title": "Has Recipient Profile",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "member_count": {
+            "minimum": 0.0,
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs_review": {
+            "default": false,
+            "title": "Needs Review",
+            "type": "boolean"
+          },
+          "recipient_verified": {
+            "default": false,
+            "title": "Recipient Verified",
+            "type": "boolean"
+          },
+          "registered_by_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered By Display Name"
+          },
+          "roles_present": {
+            "items": {
+              "enum": [
+                "donor",
+                "recipient",
+                "driver",
+                "operator"
+              ],
+              "type": "string"
+            },
+            "title": "Roles Present",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "timezone",
+          "latitude",
+          "longitude",
+          "active",
+          "member_count",
+          "driver_count",
+          "donation_count"
+        ],
+        "title": "AdminOrganizationRead",
+        "type": "object"
+      },
+      "AdminOrganizationStatusUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "AdminOrganizationStatusUpdate",
+        "type": "object"
+      },
+      "AdminUserList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserRead"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AdminUserList",
+        "type": "object"
+      },
+      "AdminUserRead": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/SessionMembership"
+            },
+            "title": "Memberships",
+            "type": "array"
+          },
+          "notification_contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminContactSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "oidc_subject": {
+            "title": "Oidc Subject",
+            "type": "string"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountOrganizationRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform_admin": {
+            "title": "Platform Admin",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "oidc_subject",
+          "display_name",
+          "active",
+          "platform_admin"
+        ],
+        "title": "AdminUserRead",
+        "type": "object"
+      },
+      "AdminUserStatusUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "platform_admin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Admin"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "AdminUserStatusUpdate",
+        "type": "object"
+      },
+      "AgentQueueHealth": {
+        "additionalProperties": false,
+        "properties": {
+          "queue": {
+            "enum": [
+              "intake",
+              "matching",
+              "orchestrator",
+              "reservation"
+            ],
+            "title": "Queue",
+            "type": "string"
+          },
+          "queue_depth": {
+            "minimum": 0.0,
+            "title": "Queue Depth",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "unavailable",
+              "not_configured"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "workers_online": {
+            "minimum": 0.0,
+            "title": "Workers Online",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queue",
+          "queue_depth",
+          "workers_online",
+          "status"
+        ],
+        "title": "AgentQueueHealth",
+        "type": "object"
+      },
       "BrowserSessionRead": {
         "additionalProperties": false,
         "properties": {
           "authenticated": {
             "title": "Authenticated",
             "type": "boolean"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
           },
           "login_enabled": {
             "title": "Login Enabled",
@@ -66,10 +783,37 @@
             ],
             "title": "Mode"
           },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountOrganizationRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform_admin": {
+            "default": false,
+            "title": "Platform Admin",
+            "type": "boolean"
+          },
           "registration_enabled": {
             "default": false,
             "title": "Registration Enabled",
             "type": "boolean"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
           }
         },
         "required": [
@@ -573,6 +1317,40 @@
         "title": "DonationSubmit",
         "type": "object"
       },
+      "DonorDashboardSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "active_donations_count": {
+            "minimum": 0.0,
+            "title": "Active Donations Count",
+            "type": "integer"
+          },
+          "delivered_count": {
+            "minimum": 0.0,
+            "title": "Delivered Count",
+            "type": "integer"
+          },
+          "delivered_kg": {
+            "minimum": 0.0,
+            "title": "Delivered Kg",
+            "type": "number"
+          },
+          "recent_donations": {
+            "items": {
+              "$ref": "#/components/schemas/DonationRead"
+            },
+            "title": "Recent Donations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "active_donations_count",
+          "delivered_count",
+          "delivered_kg"
+        ],
+        "title": "DonorDashboardSummary",
+        "type": "object"
+      },
       "DonorIdentity": {
         "additionalProperties": false,
         "properties": {
@@ -704,6 +1482,34 @@
           "created_at"
         ],
         "title": "DraftRead",
+        "type": "object"
+      },
+      "DriverDashboardSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "active_pickups": {
+            "items": {
+              "$ref": "#/components/schemas/PickupRead"
+            },
+            "title": "Active Pickups",
+            "type": "array"
+          },
+          "active_pickups_count": {
+            "minimum": 0.0,
+            "title": "Active Pickups Count",
+            "type": "integer"
+          },
+          "completed_deliveries_count": {
+            "minimum": 0.0,
+            "title": "Completed Deliveries Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_pickups_count",
+          "completed_deliveries_count"
+        ],
+        "title": "DriverDashboardSummary",
         "type": "object"
       },
       "DriverOriginRead": {
@@ -1184,6 +1990,72 @@
         "title": "HistoryPage",
         "type": "object"
       },
+      "HomeDashboardRead": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "donor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DonorDashboardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "driver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DriverDashboardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/SessionMembership"
+            },
+            "title": "Memberships",
+            "type": "array"
+          },
+          "operations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationsDashboardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform_admin": {
+            "default": false,
+            "title": "Platform Admin",
+            "type": "boolean"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecipientDashboardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "title": "HomeDashboardRead",
+        "type": "object"
+      },
       "IntakeDonationRead": {
         "additionalProperties": false,
         "properties": {
@@ -1479,6 +2351,50 @@
         "title": "MembershipRead",
         "type": "object"
       },
+      "NewOrganizationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Address",
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "timezone": {
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "timezone",
+          "latitude",
+          "longitude"
+        ],
+        "title": "NewOrganizationRequest",
+        "type": "object"
+      },
       "OfferPage": {
         "additionalProperties": false,
         "properties": {
@@ -1550,6 +2466,57 @@
           "version"
         ],
         "title": "OfferRead",
+        "type": "object"
+      },
+      "OperationsDashboardSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "active_donations_count": {
+            "minimum": 0.0,
+            "title": "Active Donations Count",
+            "type": "integer"
+          },
+          "active_organizations": {
+            "minimum": 0.0,
+            "title": "Active Organizations",
+            "type": "integer"
+          },
+          "delivered_kg": {
+            "minimum": 0.0,
+            "title": "Delivered Kg",
+            "type": "number"
+          },
+          "open_failures_count": {
+            "minimum": 0.0,
+            "title": "Open Failures Count",
+            "type": "integer"
+          },
+          "pending_users_count": {
+            "minimum": 0.0,
+            "title": "Pending Users Count",
+            "type": "integer"
+          },
+          "total_organizations": {
+            "minimum": 0.0,
+            "title": "Total Organizations",
+            "type": "integer"
+          },
+          "total_users": {
+            "minimum": 0.0,
+            "title": "Total Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_organizations",
+          "active_organizations",
+          "total_users",
+          "pending_users_count",
+          "open_failures_count",
+          "active_donations_count",
+          "delivered_kg"
+        ],
+        "title": "OperationsDashboardSummary",
         "type": "object"
       },
       "OperationsSummary": {
@@ -1876,6 +2843,43 @@
           "summary"
         ],
         "title": "OrchestrationPlan",
+        "type": "object"
+      },
+      "OrganizationChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OrganizationChoice",
+        "type": "object"
+      },
+      "OrganizationChoiceList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationChoice"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OrganizationChoiceList",
         "type": "object"
       },
       "PickupConfirmation": {
@@ -2467,6 +3471,46 @@
         "title": "ReceivingProfileUpdate",
         "type": "object"
       },
+      "RecipientDashboardSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "active_reservations_count": {
+            "minimum": 0.0,
+            "title": "Active Reservations Count",
+            "type": "integer"
+          },
+          "pending_offers": {
+            "items": {
+              "$ref": "#/components/schemas/OfferRead"
+            },
+            "title": "Pending Offers",
+            "type": "array"
+          },
+          "pending_offers_count": {
+            "minimum": 0.0,
+            "title": "Pending Offers Count",
+            "type": "integer"
+          },
+          "received_count": {
+            "minimum": 0.0,
+            "title": "Received Count",
+            "type": "integer"
+          },
+          "received_kg": {
+            "minimum": 0.0,
+            "title": "Received Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pending_offers_count",
+          "active_reservations_count",
+          "received_count",
+          "received_kg"
+        ],
+        "title": "RecipientDashboardSummary",
+        "type": "object"
+      },
       "RecipientProfile": {
         "additionalProperties": false,
         "properties": {
@@ -2793,6 +3837,36 @@
         "title": "RouteFacts",
         "type": "object"
       },
+      "ServiceHealthItem": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "unavailable",
+              "not_configured"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "ServiceHealthItem",
+        "type": "object"
+      },
       "SessionMembership": {
         "additionalProperties": false,
         "properties": {
@@ -2858,6 +3932,96 @@
           "failure_code"
         ],
         "title": "StepOutcome",
+        "type": "object"
+      },
+      "SystemHealthRead": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentQueueHealth"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "api_version": {
+            "title": "Api Version",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "grafana_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grafana Url"
+          },
+          "notifications_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Notifications By Status",
+            "type": "object"
+          },
+          "open_failures": {
+            "minimum": 0.0,
+            "title": "Open Failures",
+            "type": "integer"
+          },
+          "outbox_pending": {
+            "minimum": 0.0,
+            "title": "Outbox Pending",
+            "type": "integer"
+          },
+          "overall_status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "unavailable",
+              "not_configured"
+            ],
+            "title": "Overall Status",
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceHealthItem"
+            },
+            "title": "Services",
+            "type": "array"
+          },
+          "steps_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Steps By Status",
+            "type": "object"
+          },
+          "workflow_overdue_seconds": {
+            "minimum": 0.0,
+            "title": "Workflow Overdue Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "overall_status",
+          "api_version",
+          "checked_at",
+          "services",
+          "agents",
+          "outbox_pending",
+          "workflow_overdue_seconds",
+          "open_failures"
+        ],
+        "title": "SystemHealthRead",
         "type": "object"
       },
       "UrgencyAssessment": {
@@ -2990,6 +4154,605 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/account/organization": {
+      "get": {
+        "operationId": "get_organization_api_v1_account_organization_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOrganizationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Organization",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "operationId": "set_organization_api_v1_account_organization_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountOrganizationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOrganizationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Organization",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/account/organization-choices": {
+      "get": {
+        "operationId": "organization_choices_api_v1_account_organization_choices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationChoiceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Organization Choices",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/admin/audit-logs": {
+      "get": {
+        "operationId": "list_audit_logs_api_v1_admin_audit_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAuditLogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit Logs",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/health": {
+      "get": {
+        "operationId": "system_health_api_v1_admin_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHealthRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "System Health",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/organizations": {
+      "get": {
+        "operationId": "list_organizations_api_v1_admin_organizations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrganizationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Organizations",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_organization_api_v1_admin_organizations_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOrganizationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrganizationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Organization",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/organizations/{org_id}/status": {
+      "post": {
+        "operationId": "update_organization_status_api_v1_admin_organizations__org_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOrganizationStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrganizationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Organization Status",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "list_users_api_v1_admin_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Users",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/contact": {
+      "post": {
+        "operationId": "update_user_contact_api_v1_admin_users__user_id__contact_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminContactUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update User Contact",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/memberships": {
+      "post": {
+        "operationId": "grant_membership_api_v1_admin_users__user_id__memberships_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminMembershipGrant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grant Membership",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/memberships/revoke": {
+      "post": {
+        "operationId": "revoke_membership_api_v1_admin_users__user_id__memberships_revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminMembershipRevoke"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Membership",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/status": {
+      "post": {
+        "operationId": "update_user_status_api_v1_admin_users__user_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update User Status",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "operationId": "logout_api_v1_auth_logout_post",
@@ -3027,6 +4790,27 @@
         "summary": "Session Info",
         "tags": [
           "browser authentication"
+        ]
+      }
+    },
+    "/api/v1/dashboard": {
+      "get": {
+        "operationId": "home_dashboard_api_v1_dashboard_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeDashboardRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Home Dashboard",
+        "tags": [
+          "admin"
         ]
       }
     },

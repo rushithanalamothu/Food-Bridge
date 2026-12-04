@@ -106,6 +106,7 @@ class Settings(BaseSettings):
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
+    observability_grafana_url: str | None = None
 
     @model_validator(mode="after")
     def safe_modes(self) -> Self:
@@ -227,4 +228,14 @@ class Settings(BaseSettings):
                 raise ValueError("SMTP requires TLS outside local development")
             if bool(self.smtp_username) != bool(self.smtp_password):
                 raise ValueError("SMTP username and password must be supplied together")
+        if self.observability_grafana_url:
+            grafana = urlsplit(self.observability_grafana_url)
+            if (
+                grafana.scheme not in {"http", "https"}
+                or not grafana.hostname
+                or grafana.username
+                or grafana.password
+                or grafana.fragment
+            ):
+                raise ValueError("Grafana URL must be HTTP(S) without credentials or fragment")
         return self

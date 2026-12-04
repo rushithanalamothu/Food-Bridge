@@ -1,0 +1,230 @@
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  margin: 0 0 28px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-soft);
+}
+.admin-tab {
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 10px 16px;
+  min-height: 44px;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+.admin-tab:hover,
+.admin-tab:focus-visible {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.admin-tab.is-active {
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-weight: 600;
+  box-shadow: var(--shadow-button);
+}
+.admin-panel {
+  margin-top: 8px;
+}
+.admin-panel h3 {
+  margin: 28px 0 12px;
+}
+.admin-panel h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 18px 0 22px;
+}
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filter-pill {
+  appearance: none;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  min-height: 40px;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
+}
+.filter-pill:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.filter-pill.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-white);
+}
+.admin-search {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.mono-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  word-break: break-all;
+}
+.field-label {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--color-muted);
+  margin: 14px 0 8px;
+}
+.membership-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.membership-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+}
+.inline-grant-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  justify-items: start;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.inline-grant-form label {
+  margin-top: 0;
+}
+.inline-grant-form > div,
+.inline-grant-form select {
+  width: 100%;
+}
+.role-choices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.role-choices legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.role-choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.inline-grant-form .role-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.role-choice:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-surface-soft);
+}
+.role-choice:has(input:disabled) {
+  cursor: default;
+}
+.role-choice input {
+  margin: 0;
+}
+.account-organization {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.account-organization .field-label {
+  margin: 0;
+}
+.contact-summary {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.sub-form {
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-soft);
+}
+.admin-create-form {
+  margin: 16px 0 24px;
+}
+.compact-grid {
+  margin: 12px 0 0;
+  gap: 12px;
+}
+.audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.audit-entry code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  padding: 2px 6px;
+  background: var(--color-surface-soft);
+  border-radius: 6px;
+}
+@media (max-width: 760px) {
+  .inline-grant-form {
+    grid-template-columns: 1fr;
+  }
+  .admin-tab {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}
