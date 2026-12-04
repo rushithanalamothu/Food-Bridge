@@ -90,7 +90,7 @@ test('OIDC login, scoped operations, driver delivery, SMTP capture and logout', 
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.locator('#username').fill('tej-demo');
-  await page.locator('#password').fill('foodbridge-local-only');
+  await page.locator('#password').fill('FoodBridge-Local-Only-1');
   await page.locator('#kc-login').click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await page.getByRole('link', { name: 'Donor', exact: true }).click();
