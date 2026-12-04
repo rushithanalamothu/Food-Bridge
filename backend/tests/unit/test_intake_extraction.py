@@ -176,3 +176,70 @@ def test_box_count_is_not_meal_count_or_weight():
     assert result.fields.quantity_kg is None
     assert result.fields.portions is None
     assert result.fields.packaging_type == "boxed"
+
+
+def test_multi_item_and_pack_weights_are_extracted_deterministically():
+    summed = extract_rules("5 kg pasta and 3 kg salad, refrigerated.", "UTC", NOW)
+    assert summed.fields.quantity_kg == 8.0
+    assert summed.fields.category == "prepared_meals"
+    assert summed.evidence["quantity_kg"] in "5 kg pasta and 3 kg salad, refrigerated."
+
+    packed = extract_rules("3 trays, 5 kg each of fresh croissants. Ambient.", "UTC", NOW)
+    assert packed.fields.quantity_kg == 15.0
+    assert packed.fields.category == "bakery"
+    assert packed.evidence["quantity_kg"] in "3 trays, 5 kg each of fresh croissants. Ambient."
+
+
+def test_dietary_allergen_conflict_produces_early_review_issue():
+    result = extract_rules("Food: vegan cheese pasta. 5 kg. Vegan. Allergens: milk.", "UTC", NOW)
+    assert any(
+        issue.field == "dietary_tags" and issue.code == "uncertain" and "vegan" in issue.message
+        for issue in result.issues
+    )
+
+
+def test_model_extraction_normalizes_quote_case_whitespace_and_quoted_total():
+    import json
+
+    settings = Settings(
+        _env_file=None,
+        ai_provider="openai",
+        ai_model="test-model",
+        ai_api_key="test-only-never-sent",
+    )
+    description = "Food: Pasta trays. 5 kg pasta + 3 kg salad (8 kg total).  KEEP   CHILLED."
+    proposal = {
+        "fields": {
+            "food_name": "Pasta trays",
+            "category": "prepared_meals",
+            "quantity_kg": 8.0,
+            "storage": "chilled",
+        },
+        "evidence": [
+            {"field": "food_name", "quote": "pasta trays"},
+            {"field": "category", "quote": "pasta"},
+            {"field": "quantity_kg", "quote": "8 kg total"},
+            {"field": "storage", "quote": "keep chilled"},
+        ],
+    }
+
+    def handler(_request):
+        return httpx.Response(
+            200,
+            json={
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": json.dumps(proposal)}],
+                    }
+                ],
+            },
+        )
+
+    result = extract(description, "UTC", NOW, settings, httpx.MockTransport(handler))
+    assert result.fields.food_name == "Pasta trays"
+    assert result.fields.quantity_kg == 8.0
+    assert result.fields.storage == "chilled"
+    assert all(quote in description for quote in result.evidence.values())
+    assert not any(issue.code == "source_mismatch" for issue in result.issues)

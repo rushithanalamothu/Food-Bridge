@@ -2714,6 +2714,18 @@
             "title": "Donation Version",
             "type": "integer"
           },
+          "eligible_candidate_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligible Candidate Count"
+          },
           "failure_code": {
             "anyOf": [
               {
@@ -2724,6 +2736,13 @@
               }
             ],
             "title": "Failure Code"
+          },
+          "ineligibility_summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Ineligibility Summary",
+            "type": "object"
           },
           "matching_round": {
             "title": "Matching Round",
@@ -2745,6 +2764,12 @@
             },
             "title": "Previous Outcomes",
             "type": "array"
+          },
+          "prior_declines": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Prior Declines",
+            "type": "integer"
           },
           "retry_budget": {
             "title": "Retry Budget",

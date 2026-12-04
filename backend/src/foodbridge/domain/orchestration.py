@@ -45,6 +45,9 @@ class OrchestrationObservation(Contract):
     allowed_tools: list[OrchestratorTool]
     previous_outcomes: list[StepOutcome]
     previous_decision: PlanFeedback | None = None
+    prior_declines: int = Field(default=0, ge=0)
+    eligible_candidate_count: int | None = Field(default=None, ge=0)
+    ineligibility_summary: dict[str, int] = Field(default_factory=dict)
 
 
 class OrchestrationPlan(Contract):

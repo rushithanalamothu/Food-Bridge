@@ -243,6 +243,7 @@ export type AllowedTools = (
 export type Attempts1 = number;
 export type DonationStatus1 = string;
 export type DonationVersion1 = number;
+export type EligibleCandidateCount = number | null;
 export type FailureCode1 = string | null;
 export type MatchingRound1 = number;
 export type Mode2 = 'model' | 'rules' | 'fallback' | 'rejected';
@@ -260,6 +261,7 @@ export type FailureCode2 = string | null;
 export type Kind = string;
 export type Status3 = string;
 export type PreviousOutcomes = StepOutcome[];
+export type PriorDeclines = number;
 export type RetryBudget = number;
 export type SecondsRemaining = number;
 export type Stage = string;
@@ -759,15 +761,21 @@ export interface OrchestrationObservation {
   attempts: Attempts1;
   donation_status: DonationStatus1;
   donation_version: DonationVersion1;
+  eligible_candidate_count?: EligibleCandidateCount;
   failure_code: FailureCode1;
+  ineligibility_summary?: IneligibilitySummary;
   matching_round: MatchingRound1;
   previous_decision?: PlanFeedback | null;
   previous_outcomes: PreviousOutcomes;
+  prior_declines?: PriorDeclines;
   retry_budget: RetryBudget;
   seconds_remaining: SecondsRemaining;
   stage: Stage;
   step_id: StepId1;
   urgency: Urgency;
+}
+export interface IneligibilitySummary {
+  [k: string]: number;
 }
 export interface PlanFeedback {
   mode: Mode2;

@@ -65,3 +65,21 @@ def test_agent_choices_include_real_recovery_options_and_deadline_limits():
     assert "refresh_eligibility" in allowed_tools("matching", 1, 100)
     assert "wait" not in allowed_tools("matching", 1, 20)
     assert "refresh_eligibility" not in allowed_tools("assignment", 1, 100)
+
+
+def test_baseline_plan_includes_bottleneck_diagnostics(observation):
+    enriched = observation.model_copy(
+        update={
+            "failure_code": "driver_unavailable",
+            "prior_declines": 2,
+            "eligible_candidate_count": 0,
+            "ineligibility_summary": {"insufficient_capacity": 3, "driver_unavailable": 1},
+        }
+    )
+    fallback = baseline_plan(enriched)
+    assert "critical urgency" in fallback.summary
+    assert "prior_declines=2" in fallback.summary
+    assert "insufficient_capacity:3" in fallback.summary
+    escalated = baseline_plan(enriched, escalate=True)
+    assert escalated.tool == "escalate_operator"
+    assert "driver_unavailable" in escalated.summary
