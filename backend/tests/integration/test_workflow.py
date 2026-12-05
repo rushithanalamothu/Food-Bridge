@@ -40,7 +40,7 @@ from foodbridge.db.models import (
     User,
 )
 from foodbridge.db.session import engine_for, session_factory
-from foodbridge.db.workflow import snapshot
+from foodbridge.db.workflow import locked_donation, snapshot
 from foodbridge.db.workflow_models import (
     Assignment,
     Capacity,
@@ -60,7 +60,13 @@ from foodbridge.domain.contracts import (
     ReservationRequest,
 )
 from foodbridge.domain.errors import AppError
-from foodbridge.domain.intake import DonationSubmit, DonorIdentity, DraftCreate, DriverFacts
+from foodbridge.domain.intake import (
+    DonationSubmit,
+    DonorIdentity,
+    DraftCreate,
+    DriverFacts,
+    EligibilityCandidate,
+)
 from foodbridge.domain.workflow import (
     Actor,
     DeliveryConfirmation,
@@ -923,6 +929,78 @@ def test_driver_decline_keeps_recipient_and_reassigns(env):
             session.get(Capacity, (match.recipient_organization_id, "chilled")).committed_inbound_kg
             == 10
         )
+
+
+def set_driver_role(env, driver_id, granted):
+    with env.sessions.begin() as session:
+        row = session.get(Driver, driver_id)
+        if granted:
+            session.add(
+                Membership(user_id=row.user_id, organization_id=row.organization_id, role="driver")
+            )
+        else:
+            session.delete(session.get(Membership, (row.user_id, row.organization_id, "driver")))
+
+
+def test_revoked_driver_role_gets_no_new_pickups_until_granted_again(env):
+    identifier = submit(env)
+    with env.sessions.begin() as session:
+        for driver_id in env.drivers:
+            row = session.get(Driver, driver_id)
+            row.facts = {
+                **row.facts,
+                "routing_origin": env.donor.pickup_location.model_dump(mode="json"),
+                "routing_origin_observed_at": NOW.isoformat(),
+            }
+    with env.sessions() as session:
+        donation = snapshot(session.get(Donation, identifier), env.clock.now)
+    point = env.donor.pickup_location
+    live = LiveMatching(
+        Settings(database_url=env.url, ai_provider="rules"),
+        FakeRouting(
+            {(point.latitude, point.longitude, point.latitude, point.longitude): (900, 200)}
+        ),
+        clock=lambda: env.clock.now,
+    )
+
+    def drivers():
+        # The driver profile stays behind after a revoke; only the role decides eligibility.
+        return {
+            candidate.driver.id if candidate.driver else None
+            for gateway in (env.gateway, live)
+            for candidate in gateway.candidates(donation, set(), set()).candidates
+        }
+
+    first = env.gateway.candidates(donation, set(), set()).candidates[0].driver.id
+    second = next(driver_id for driver_id in env.drivers if driver_id != first)
+    set_driver_role(env, first, granted=False)
+    assert first not in drivers()
+    assert second in drivers()
+    set_driver_role(env, second, granted=False)
+    assert drivers() == {None}
+    set_driver_role(env, first, granted=True)
+    assert first in drivers()
+    assert second not in drivers()
+
+
+def test_assignment_refuses_a_driver_whose_role_was_revoked_after_matching(env):
+    match = offer(env)
+    reserve(env, match)
+    candidate = EligibilityCandidate.model_validate(match.candidate)
+    set_driver_role(env, candidate.driver.id, granted=False)
+    with pytest.raises(AppError) as error, env.sessions.begin() as session:
+        env.reservation.assign(
+            session,
+            locked_donation(session, match.donation_id),
+            session.get(MatchOffer, match.id),
+            candidate,
+            env.clock.now,
+            uuid4(),
+        )
+    assert error.value.code == "driver_unavailable"
+    with env.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(Assignment)) == 0
+        assert session.get(Donation, match.donation_id).status == "reserved"
 
 
 def test_cancel_vs_pickup_race_leaves_consistent_allocation(env):

@@ -3,11 +3,11 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import and_, exists, select
 from sqlalchemy.exc import OperationalError
 
 from foodbridge.agents.intake.service import donation_view
-from foodbridge.db.models import Donation, StatusHistory
+from foodbridge.db.models import Donation, Membership, Organization, StatusHistory, User
 from foodbridge.db.transactions import enqueue_event as _event
 from foodbridge.db.transactions import idempotency as _idempotency
 from foodbridge.db.transactions import remember_response as _remember
@@ -78,6 +78,23 @@ def current_profile(session, org_id, *, lock=False):
         }
     )
     return row, profile, {c.storage: c for c in rows}
+
+
+def dispatchable_driver():
+    """SQL condition for drivers that may be given new pickups.
+
+    The person and organization must be active and the person must still hold the driver role
+    there. A driver profile outlives a revoked role, so the profile alone never qualifies.
+    """
+    return and_(
+        exists().where(User.id == Driver.user_id, User.active.is_(True)),
+        exists().where(Organization.id == Driver.organization_id, Organization.active.is_(True)),
+        exists().where(
+            Membership.user_id == Driver.user_id,
+            Membership.organization_id == Driver.organization_id,
+            Membership.role == "driver",
+        ),
+    )
 
 
 def current_driver_facts(driver):
