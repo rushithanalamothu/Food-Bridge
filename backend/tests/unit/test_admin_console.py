@@ -355,3 +355,37 @@ def test_grafana_url_settings_validation():
             ai_provider="rules",
             observability_grafana_url="javascript:alert(1)",
         )
+
+
+def test_weekly_deliveries_fills_every_week_and_ignores_rows_outside_the_window():
+    from datetime import date, timedelta
+    from decimal import Decimal
+
+    from foodbridge.applications.admin import delivery_trend_start, weekly_deliveries
+
+    # Thursday 2026-12-03; the current UTC week starts Monday 2026-11-30.
+    now = datetime(2026, 12, 3, 18, 0, tzinfo=UTC)
+    rows = [
+        (datetime(2026, 11, 30, 0, 0, tzinfo=UTC), Decimal("12.5")),
+        (datetime(2026, 12, 2, 23, 59, tzinfo=UTC), Decimal("7.25")),
+        (datetime(2026, 11, 29, 23, 59, tzinfo=UTC), Decimal("4")),
+        # Sunday evening in Los Angeles is already Monday in UTC.
+        (datetime.fromisoformat("2026-11-22T17:30:00-08:00"), Decimal("3")),
+        # Older than the eight-week window.
+        (datetime(2026, 10, 4, 12, 0, tzinfo=UTC), Decimal("99")),
+    ]
+
+    weeks = weekly_deliveries(rows, now)
+
+    assert [week.week_start for week in weeks] == [
+        date(2026, 10, 12) + timedelta(weeks=index) for index in range(8)
+    ]
+    assert weeks[-1].delivered_kg == 19.75
+    assert weeks[-1].delivered_count == 2
+    # The Sunday UTC row and the Los Angeles Sunday-evening row share the week of Nov 23.
+    assert weeks[-2].week_start == date(2026, 11, 23)
+    assert weeks[-2].delivered_kg == 7
+    assert weeks[-2].delivered_count == 2
+    assert weeks[-3].delivered_kg == 0
+    assert sum(week.delivered_count for week in weeks) == 4
+    assert delivery_trend_start(now) == datetime(2026, 10, 12, tzinfo=UTC)

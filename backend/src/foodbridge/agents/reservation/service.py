@@ -18,6 +18,7 @@ from foodbridge.db.workflow import (
     current_driver_facts,
     current_profile,
     deadline,
+    dispatchable_driver,
     locked_donation,
     release_all,
     require_role,
@@ -309,6 +310,11 @@ class ReservationService:
             conflict("reservation_not_active")
         driver = session.get(Driver, candidate.driver.id, with_for_update=True)
         if driver is None:
+            conflict("driver_unavailable")
+        # Candidates are computed outside this transaction; recheck the role at commit time.
+        if not session.scalar(
+            select(Driver.id).where(Driver.id == driver.id, dispatchable_driver())
+        ):
             conflict("driver_unavailable")
         facts = current_driver_facts(driver)
         candidate.driver = facts.model_copy(

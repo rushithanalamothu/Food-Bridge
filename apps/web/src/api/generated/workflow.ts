@@ -188,7 +188,11 @@ export type CompletedDeliveriesCount = number;
 export type Memberships2 = SessionMembership[];
 export type ActiveDonationsCount1 = number;
 export type ActiveOrganizations = number;
+export type DeliveredCount1 = number;
 export type DeliveredKg1 = number;
+export type WeekStart = string;
+export type DeliveredByWeek = WeeklyDelivery[];
+export type DeliveredKg2 = number;
 export type OpenFailuresCount = number;
 export type PendingUsersCount = number;
 export type TotalOrganizations = number;
@@ -339,8 +343,8 @@ export type EventType = string;
 export type OccurredAt3 = string;
 export type SchemaVersion = 1;
 export type Sequence = number;
-export type DeliveredCount1 = number;
-export type DeliveredKg2 = number;
+export type DeliveredCount2 = number;
+export type DeliveredKg3 = number;
 export type OrganizationId7 = string;
 export type Synthetic = boolean;
 export type Queue = 'intake' | 'matching' | 'orchestrator' | 'reservation';
@@ -679,11 +683,20 @@ export interface RouteFacts {
 export interface OperationsDashboardSummary {
   active_donations_count: ActiveDonationsCount1;
   active_organizations: ActiveOrganizations;
-  delivered_kg: DeliveredKg1;
+  delivered_by_week?: DeliveredByWeek;
+  delivered_kg: DeliveredKg2;
   open_failures_count: OpenFailuresCount;
   pending_users_count: PendingUsersCount;
   total_organizations: TotalOrganizations;
   total_users: TotalUsers;
+}
+/**
+ * Delivered food for one UTC week starting on Monday.
+ */
+export interface WeeklyDelivery {
+  delivered_count: DeliveredCount1;
+  delivered_kg: DeliveredKg1;
+  week_start: WeekStart;
 }
 export interface RecipientDashboardSummary {
   active_reservations_count: ActiveReservationsCount;
@@ -902,8 +915,8 @@ export interface Payload {
 }
 export interface OperationsSummary {
   counts_by_status: CountsByStatus;
-  delivered_count: DeliveredCount1;
-  delivered_kg: DeliveredKg2;
+  delivered_count: DeliveredCount2;
+  delivered_kg: DeliveredKg3;
   notification_counts_by_status?: NotificationCountsByStatus;
   organization_id: OrganizationId7;
   synthetic: Synthetic;

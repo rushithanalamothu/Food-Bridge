@@ -5,14 +5,9 @@ import type { HomeDashboardRead, Role } from '../../api/generated/workflow';
 import { Button } from '../../components/Button';
 import { useSession } from '../../components/SessionProvider';
 import { getCachedPanel, setCachedPanel } from '../../hooks/useWorkspace';
-import {
-  EmptyState,
-  Notice,
-  Stats,
-  StatusBadge,
-  formatTime,
-  humanize,
-} from '../../components/Workspace';
+import { ArrowRight, Check, Clock, Hourglass, RefreshCw } from 'lucide-react';
+import { EmptyState, Notice, StatusBadge, formatTime, humanize } from '../../components/Workspace';
+import { FoodTile, WorkspaceIcon } from '../../components/WorkspaceIcon';
 import { OrganizationSetup } from './OrganizationSetup';
 import './home.css';
 
@@ -162,45 +157,33 @@ function SignedInDashboard() {
             ? { label: 'Open Admin Console', to: '/admin' }
             : undefined;
 
-  const stats: { label: string; value: string | number }[] = [];
-  if (dashboard?.donor) {
-    stats.push(
-      { label: 'Active donations', value: dashboard.donor.active_donations_count },
-      { label: 'Delivered food', value: `${dashboard.donor.delivered_kg} kg` },
-    );
-  }
-  if (dashboard?.recipient) {
-    stats.push(
-      { label: 'Pending offers', value: dashboard.recipient.pending_offers_count },
-      { label: 'Food received', value: `${dashboard.recipient.received_kg} kg` },
-    );
-  }
-  if (dashboard?.driver) {
-    stats.push(
-      { label: 'Active pickups', value: dashboard.driver.active_pickups_count },
-      { label: 'Completed deliveries', value: dashboard.driver.completed_deliveries_count },
-    );
-  }
-  if (dashboard?.operations) {
-    stats.push(
-      { label: 'Active organizations', value: dashboard.operations.active_organizations },
-      { label: 'Pending access', value: dashboard.operations.pending_users_count },
-      { label: 'Open failures', value: dashboard.operations.open_failures_count },
-    );
-  }
-
   const showOrganizationSetup =
     !loading &&
     effectiveMemberships.length === 0 &&
     !isPlatformAdmin &&
     (!accountOrganization || changingOrganization);
+  const orgsFor = (role: Role) =>
+    Array.from(
+      new Set(effectiveMemberships.filter((m) => m.role === role).map((m) => m.organization_name)),
+    ).join(', ');
+  const today = new Intl.DateTimeFormat(undefined, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date());
+  const waitingForRole =
+    !loading &&
+    effectiveMemberships.length === 0 &&
+    !isPlatformAdmin &&
+    accountOrganization &&
+    !changingOrganization;
 
   return (
     <section className={`home-dashboard${showOrganizationSetup ? ' is-onboarding' : ''}`}>
       <div className="page-heading">
         <div>
           <div className="heading-meta">
-            <p className="eyebrow">Personal dashboard</p>
+            <p className="eyebrow">{showOrganizationSetup ? 'Almost there' : today}</p>
             {showOrganizationSetup && (
               <span className="status-badge status-needs_review">Access pending</span>
             )}
@@ -215,7 +198,8 @@ function SignedInDashboard() {
             <div className="role-pill-row" aria-label="Active workspace roles">
               {roles.length > 0 ? (
                 roles.map((role) => (
-                  <span className="status-badge" key={role}>
+                  <span className="pill" key={role}>
+                    <WorkspaceIcon name={role} size={13} />
                     {ROLE_LABELS[role]}
                   </span>
                 ))
@@ -223,7 +207,10 @@ function SignedInDashboard() {
                 <span className="status-badge status-needs_review">Access pending</span>
               )}
               {isPlatformAdmin && (
-                <span className="status-badge status-delivered">Platform Admin</span>
+                <span className="pill pill--dark">
+                  <WorkspaceIcon name="admin" size={13} />
+                  Platform Admin
+                </span>
               )}
             </div>
           )}
@@ -258,45 +245,235 @@ function SignedInDashboard() {
         />
       )}
 
-      {!loading &&
-        effectiveMemberships.length === 0 &&
-        !isPlatformAdmin &&
-        accountOrganization &&
-        !changingOrganization && (
-          <section
-            className="access-pending dashboard-pending"
-            aria-labelledby="pending-home-title"
-          >
-            <p className="eyebrow">Account ready</p>
-            <h2 id="pending-home-title">Waiting for workspace role assignment</h2>
-            <p>
-              You’re with <strong>{accountOrganization.name}</strong>. Once a FoodBridge
-              administrator assigns your Donor, Receiver, Driver, or Operations role there, your
-              workspace tabs and live activity will appear here automatically.
+      {waitingForRole && accountOrganization && (
+        <section className="access-pending dashboard-pending" aria-labelledby="pending-home-title">
+          <span className="pending-icon" aria-hidden="true">
+            <Hourglass size={34} />
+          </span>
+          <p className="eyebrow">Account ready</p>
+          <h2 id="pending-home-title">Waiting for workspace role assignment</h2>
+          <p>
+            You’re with <strong>{accountOrganization.name}</strong>. Once a FoodBridge administrator
+            assigns your Donor, Receiver, Driver, or Operations role there, your workspace tabs and
+            live activity will appear here automatically.
+          </p>
+          <ol className="pending-steps">
+            <li className="is-done">
+              <span className="step-dot" aria-hidden="true">
+                <Check size={15} strokeWidth={3} />
+              </span>
+              <span>
+                <span className="step-title">Account created</span>
+                <small>You’re signed in as {effectiveName}</small>
+              </span>
+            </li>
+            <li className="is-done">
+              <span className="step-dot" aria-hidden="true">
+                <Check size={15} strokeWidth={3} />
+              </span>
+              <span>
+                <span className="step-title">Organization chosen</span>
+                <small>{accountOrganization.name}</small>
+              </span>
+            </li>
+            <li>
+              <span className="step-dot" aria-hidden="true">
+                <Clock size={15} />
+              </span>
+              <span>
+                <span className="step-title">Role assigned by an administrator</span>
+                <small>Donor, Receiver, Driver or Operations</small>
+              </span>
+              <span className="pill pill--warning">Waiting</span>
+            </li>
+          </ol>
+          {accountOrganization.needs_review && (
+            <p className="muted">
+              You added this organization, so an administrator will review it when assigning your
+              roles.
             </p>
-            {accountOrganization.needs_review && (
-              <p className="muted">
-                You added this organization, so an administrator will review it when assigning your
-                roles.
-              </p>
-            )}
-            <div className="actions">
-              <Button
-                onClick={() => {
-                  retryAccess();
-                  void load();
-                }}
-              >
-                Check access again
-              </Button>
-              <Button variant="secondary" onClick={() => setChangingOrganization(true)}>
-                Change organization
-              </Button>
-            </div>
-          </section>
-        )}
+          )}
+          <div className="actions">
+            <Button
+              onClick={() => {
+                retryAccess();
+                void load();
+              }}
+            >
+              <RefreshCw aria-hidden="true" />
+              Check access again
+            </Button>
+            <Button variant="secondary" onClick={() => setChangingOrganization(true)}>
+              Change organization
+            </Button>
+          </div>
+        </section>
+      )}
 
-      {stats.length > 0 && <Stats items={stats.slice(0, 6)} />}
+      {dashboard && (dashboard.donor || dashboard.recipient || dashboard.driver) && (
+        <div className="workspace-cards">
+          {dashboard.donor && (
+            <article className="workspace-card">
+              <div className="workspace-card-top">
+                <span className="workspace-card-icon is-donor">
+                  <WorkspaceIcon name="donor" size={20} />
+                </span>
+                <div>
+                  <h2>Donor</h2>
+                  <p>{orgsFor('donor')}</p>
+                </div>
+                {dashboard.donor.active_donations_count > 0 && (
+                  <span className="pill pill--info">
+                    {dashboard.donor.active_donations_count} in progress
+                  </span>
+                )}
+              </div>
+              <dl className="workspace-card-numbers">
+                <div>
+                  <dt>Active donations</dt>
+                  <dd>{dashboard.donor.active_donations_count}</dd>
+                </div>
+                <div>
+                  <dt>Delivered food</dt>
+                  <dd>{`${dashboard.donor.delivered_kg} kg`}</dd>
+                </div>
+                <div>
+                  <dt>Deliveries</dt>
+                  <dd>{dashboard.donor.delivered_count}</dd>
+                </div>
+              </dl>
+              <Link className="fb-button" to="/donor">
+                Send food
+              </Link>
+            </article>
+          )}
+          {dashboard.recipient && (
+            <article className="workspace-card">
+              <div className="workspace-card-top">
+                <span className="workspace-card-icon is-recipient">
+                  <WorkspaceIcon name="recipient" size={20} />
+                </span>
+                <div>
+                  <h2>Receiver</h2>
+                  <p>{orgsFor('recipient')}</p>
+                </div>
+                {dashboard.recipient.pending_offers_count > 0 && (
+                  <span className="pill pill--warning">
+                    {dashboard.recipient.pending_offers_count} offer
+                    {dashboard.recipient.pending_offers_count === 1 ? '' : 's'} waiting
+                  </span>
+                )}
+              </div>
+              <dl className="workspace-card-numbers">
+                <div>
+                  <dt>Pending offers</dt>
+                  <dd>{dashboard.recipient.pending_offers_count}</dd>
+                </div>
+                <div>
+                  <dt>Reserved</dt>
+                  <dd>{dashboard.recipient.active_reservations_count}</dd>
+                </div>
+                <div>
+                  <dt>Food received</dt>
+                  <dd>{`${dashboard.recipient.received_kg} kg`}</dd>
+                </div>
+              </dl>
+              <Link className="fb-button" to="/recipient">
+                Review offers
+              </Link>
+            </article>
+          )}
+          {dashboard.driver && (
+            <article className="workspace-card">
+              <div className="workspace-card-top">
+                <span className="workspace-card-icon is-driver">
+                  <WorkspaceIcon name="driver" size={20} />
+                </span>
+                <div>
+                  <h2>Driver</h2>
+                  <p>{orgsFor('driver')}</p>
+                </div>
+                {dashboard.driver.active_pickups_count > 0 && (
+                  <span className="pill pill--info">On a run</span>
+                )}
+              </div>
+              <dl className="workspace-card-numbers">
+                <div>
+                  <dt>Active pickups</dt>
+                  <dd>{dashboard.driver.active_pickups_count}</dd>
+                </div>
+                <div>
+                  <dt>Completed deliveries</dt>
+                  <dd>{dashboard.driver.completed_deliveries_count}</dd>
+                </div>
+              </dl>
+              <Link className="fb-button" to="/driver">
+                View pickups
+              </Link>
+            </article>
+          )}
+        </div>
+      )}
+
+      {dashboard?.operations && (
+        <section
+          className={`overview-banner${isPlatformAdmin ? ' is-admin' : ''}`}
+          aria-labelledby="dash-ops-heading"
+        >
+          <span className="overview-icon" aria-hidden="true">
+            <WorkspaceIcon name={isPlatformAdmin ? 'admin' : 'operator'} size={22} />
+          </span>
+          <div className="overview-title">
+            <h2 id="dash-ops-heading">
+              {isPlatformAdmin ? 'Platform overview' : 'Operations overview'}
+            </h2>
+            <p>
+              {isPlatformAdmin
+                ? 'Accounts, roles, organizations and system health.'
+                : 'Donations and recovery work across your organizations.'}
+            </p>
+          </div>
+          <dl className="overview-numbers">
+            {isPlatformAdmin && (
+              <div>
+                <dt>Waiting for a role</dt>
+                <dd>{dashboard.operations.pending_users_count}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Active organizations</dt>
+              <dd>{dashboard.operations.active_organizations}</dd>
+            </div>
+            <div>
+              <dt>Active donations</dt>
+              <dd>{dashboard.operations.active_donations_count}</dd>
+            </div>
+            <div>
+              <dt>Open failures</dt>
+              <dd>{dashboard.operations.open_failures_count}</dd>
+            </div>
+            <div>
+              <dt>Delivered</dt>
+              <dd>{`${dashboard.operations.delivered_kg} kg`}</dd>
+            </div>
+          </dl>
+          <div className="actions">
+            {roles.includes('operator') && (
+              <Link
+                className={`fb-button ${isPlatformAdmin ? 'fb-button--secondary' : ''}`}
+                to="/operations"
+              >
+                Open Operations
+              </Link>
+            )}
+            {isPlatformAdmin && (
+              <Link className="fb-button fb-button--white" to="/admin">
+                Open Admin Console
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       {dashboard?.donor && (
         <section className="dashboard-section" aria-labelledby="dash-donor-heading">
@@ -304,21 +481,24 @@ function SignedInDashboard() {
             <h2 id="dash-donor-heading">Food you shared</h2>
             <Link className="fb-button fb-button--ghost" to="/donor">
               Open Donor workspace
+              <ArrowRight aria-hidden="true" />
             </Link>
           </div>
           {(dashboard.donor.recent_donations ?? []).length ? (
-            <div className="card-grid">
+            <div className="row-list">
               {(dashboard.donor.recent_donations ?? []).map((donation) => (
-                <article className="card" key={donation.id}>
-                  <StatusBadge status={donation.status} />
-                  <h3>{donation.food_name}</h3>
-                  <p>
-                    {donation.quantity_kg} kg · {humanize(donation.storage)}
-                  </p>
-                  <p className="muted">
-                    Pickup by{' '}
-                    {formatTime(donation.pickup_window.end, donation.pickup_location.timezone)}
-                  </p>
+                <article className="list-row" key={donation.id}>
+                  <FoodTile category={donation.category} />
+                  <div className="row-main">
+                    <h3>{donation.food_name}</h3>
+                    <p>
+                      {donation.quantity_kg} kg · {humanize(donation.storage)} · Pickup by{' '}
+                      {formatTime(donation.pickup_window.end, donation.pickup_location.timezone)}
+                    </p>
+                  </div>
+                  <div className="row-side">
+                    <StatusBadge status={donation.status} />
+                  </div>
                 </article>
               ))}
             </div>
@@ -336,23 +516,24 @@ function SignedInDashboard() {
             <h2 id="dash-recipient-heading">Offers for your organization</h2>
             <Link className="fb-button fb-button--ghost" to="/recipient">
               Open Receiver workspace
+              <ArrowRight aria-hidden="true" />
             </Link>
           </div>
           {(dashboard.recipient.pending_offers ?? []).length ? (
-            <div className="card-grid">
+            <div className="row-list">
               {(dashboard.recipient.pending_offers ?? []).map((offer) => (
-                <article className="card" key={offer.recommendation.id}>
-                  <StatusBadge status={offer.status} />
-                  <h3>{offer.donation?.food_name ?? 'Surplus food offer'}</h3>
-                  {offer.donation && (
+                <article className="list-row" key={offer.recommendation.id}>
+                  <FoodTile category={offer.donation?.category} />
+                  <div className="row-main">
+                    <h3>{offer.donation?.food_name ?? 'Surplus food offer'}</h3>
                     <p>
-                      {offer.donation.quantity_kg} kg · {humanize(offer.donation.storage)}
+                      {offer.donation &&
+                        `${offer.donation.quantity_kg} kg · ${humanize(offer.donation.storage)} · `}
+                      Expires {formatTime(offer.recommendation.offer_expires_at)}
                     </p>
-                  )}
-                  <p className="muted">
-                    Expires {formatTime(offer.recommendation.offer_expires_at)}
-                  </p>
-                  <div className="actions card-actions">
+                  </div>
+                  <div className="row-side">
+                    <StatusBadge status={offer.status} />
                     <Link className="fb-button fb-button--secondary" to="/recipient">
                       Review &amp; respond
                     </Link>
@@ -375,22 +556,24 @@ function SignedInDashboard() {
             <h2 id="dash-driver-heading">Your active pickups</h2>
             <Link className="fb-button fb-button--ghost" to="/driver">
               Open Driver workspace
+              <ArrowRight aria-hidden="true" />
             </Link>
           </div>
           {(dashboard.driver.active_pickups ?? []).length ? (
-            <div className="card-grid">
+            <div className="row-list">
               {(dashboard.driver.active_pickups ?? []).map((pickup) => (
-                <article className="card" key={pickup.id}>
-                  <StatusBadge status={pickup.status} />
-                  <h3>{pickup.donation.food_name}</h3>
-                  <p>
-                    {pickup.donation.quantity_kg} kg · Pickup from{' '}
-                    {pickup.donation.pickup_location.address}
-                  </p>
-                  {pickup.recipient_name && (
-                    <p className="muted">Deliver to {pickup.recipient_name}</p>
-                  )}
-                  <div className="actions card-actions">
+                <article className="list-row" key={pickup.id}>
+                  <FoodTile category={pickup.donation.category} />
+                  <div className="row-main">
+                    <h3>{pickup.donation.food_name}</h3>
+                    <p>
+                      {pickup.donation.quantity_kg} kg · Pickup from{' '}
+                      {pickup.donation.pickup_location.address}
+                      {pickup.recipient_name && ` · Deliver to ${pickup.recipient_name}`}
+                    </p>
+                  </div>
+                  <div className="row-side">
+                    <StatusBadge status={pickup.status} />
                     <Link className="fb-button fb-button--secondary" to="/driver">
                       Manage pickup
                     </Link>
@@ -404,54 +587,6 @@ function SignedInDashboard() {
               will appear here as soon as a reservation is ready for pickup.
             </EmptyState>
           )}
-        </section>
-      )}
-
-      {dashboard?.operations && (
-        <section className="dashboard-section" aria-labelledby="dash-ops-heading">
-          <div className="section-heading">
-            <h2 id="dash-ops-heading">
-              {isPlatformAdmin ? 'Platform overview' : 'Operations overview'}
-            </h2>
-            <Link
-              className="fb-button fb-button--ghost"
-              to={isPlatformAdmin ? '/admin' : '/operations'}
-            >
-              {isPlatformAdmin ? 'Open Admin Console' : 'Open Operations'}
-            </Link>
-          </div>
-          <div className="card">
-            <p>
-              <strong>{dashboard.operations.active_donations_count}</strong> active donations in
-              flight · <strong>{dashboard.operations.delivered_kg} kg</strong> delivered ·{' '}
-              <strong>{dashboard.operations.total_users}</strong> registered users (
-              <strong>{dashboard.operations.pending_users_count}</strong> waiting for role
-              assignment).
-            </p>
-            <div className="actions card-actions">
-              {roles.includes('operator') && (
-                <Link className="fb-button fb-button--secondary" to="/operations">
-                  Workflow &amp; Audit
-                </Link>
-              )}
-              {isPlatformAdmin && (
-                <>
-                  <Link className="fb-button fb-button--secondary" to="/admin">
-                    Users &amp; Roles
-                  </Link>
-                  <Link className="fb-button fb-button--secondary" to="/admin?tab=organizations">
-                    Organizations
-                  </Link>
-                  <Link className="fb-button fb-button--secondary" to="/admin?tab=audit">
-                    Admin Audit Log
-                  </Link>
-                  <Link className="fb-button fb-button--secondary" to="/admin?tab=health">
-                    System Health
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
         </section>
       )}
     </section>

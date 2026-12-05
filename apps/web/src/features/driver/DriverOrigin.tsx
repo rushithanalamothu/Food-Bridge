@@ -6,6 +6,7 @@ import { IntakeApiError } from '../../api/intake';
 import { getOrganization } from '../../api/session';
 import { getCachedPanel, setCachedPanel, useCommand } from '../../hooks/useWorkspace';
 import { Notice, formatTime, useNow } from '../../components/Workspace';
+import { LocateFixed } from 'lucide-react';
 
 export function DriverOrigin() {
   const cacheKey = `driver-origin:${getOrganization() ?? ''}`;
@@ -87,24 +88,53 @@ export function DriverOrigin() {
   }
   const stale = !value?.observed_at || now - Date.parse(value.observed_at) >= 300000;
   return (
-    <section className="card" aria-labelledby="driver-origin-heading">
-      <div className="section-heading">
-        <h2 id="driver-origin-heading">Your starting point</h2>
-        {!baseline && (
+    <section className="card driver-origin" aria-labelledby="driver-origin-heading">
+      <div className="origin-bar">
+        <span className="origin-icon" aria-hidden="true">
+          <LocateFixed size={20} />
+        </span>
+        <div className="origin-text">
+          <h2 id="driver-origin-heading">Your starting point</h2>
+          {!loading && value?.origin ? (
+            <p className="origin-current">
+              Starting from {value.origin.address} · {value.origin.latitude},{' '}
+              {value.origin.longitude}
+              {value.observed_at && (
+                <> · Saved {formatTime(value.observed_at, value.origin.timezone)}</>
+              )}
+            </p>
+          ) : (
+            !loading && value && <p className="origin-current muted">Not shared yet</p>
+          )}
+        </div>
+        <div className="actions origin-actions">
+          {!baseline && (
+            <Button
+              variant="secondary"
+              disabled={!value || loading || action.busy}
+              onClick={() => {
+                setBaseline(value);
+                setMessage('');
+                setError('');
+              }}
+            >
+              Update starting point
+            </Button>
+          )}
           <Button
-            variant="secondary"
-            disabled={!value || loading || action.busy}
-            onClick={() => {
-              setBaseline(value);
-              setMessage('');
-              setError('');
-            }}
+            variant="ghost"
+            disabled={loading || action.busy}
+            onClick={() =>
+              void load().then((next) => {
+                if (next && baseline && mounted.current) setBaseline(next);
+              })
+            }
           >
-            Update starting point
+            Reload starting point
           </Button>
-        )}
+        </div>
       </div>
-      <p>
+      <p className="origin-help muted">
         Share your current starting point for pickup matching. Coordinates are used for routing;
         entering an address does not look up its coordinates. This is a self-reported location.
       </p>
@@ -115,24 +145,12 @@ export function DriverOrigin() {
       )}
       {message && <Notice tone="success">{message}</Notice>}
       {error && <Notice error>{error}</Notice>}
-      {!loading && value && (
-        <>
-          {value.origin && (
-            <p>
-              {value.origin.address} · {value.origin.latitude}, {value.origin.longitude}
-              {value.observed_at && (
-                <> · Saved {formatTime(value.observed_at, value.origin.timezone)}</>
-              )}
-            </p>
-          )}
-          {stale && (
-            <Notice tone="warning">
-              {value.origin ? 'Your starting point is out of date.' : 'No starting point saved.'}{' '}
-              Live matching needs a location updated within five minutes. Saving does not change
-              your availability or guarantee an assignment.
-            </Notice>
-          )}
-        </>
+      {!loading && value && stale && (
+        <Notice tone="warning">
+          {value.origin ? 'Your starting point is out of date.' : 'No starting point saved.'} Live
+          matching needs a location updated within five minutes. Saving does not change your
+          availability or guarantee an assignment.
+        </Notice>
       )}
       {baseline && (
         <form key={baseline.version} onSubmit={(event) => void submit(event)}>
@@ -146,7 +164,7 @@ export function DriverOrigin() {
               maxLength={500}
               required
             />
-            <div className="detail-grid">
+            <div className="origin-coordinates">
               <div>
                 <label htmlFor="driver-origin-latitude">Starting latitude</label>
                 <input
@@ -194,19 +212,6 @@ export function DriverOrigin() {
           </fieldset>
         </form>
       )}
-      <div className="actions card-actions">
-        <Button
-          variant="ghost"
-          disabled={loading || action.busy}
-          onClick={() =>
-            void load().then((next) => {
-              if (next && baseline && mounted.current) setBaseline(next);
-            })
-          }
-        >
-          Reload starting point
-        </Button>
-      </div>
     </section>
   );
 }

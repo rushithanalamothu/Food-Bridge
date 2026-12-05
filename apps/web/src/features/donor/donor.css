@@ -1,12 +1,61 @@
 /* Donor layout only. Controls, type, colors and feedback use the shared theme. */
+
+/* Send-food banner: the donor home's call to action beside this page's numbers. */
+.send-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  margin: 0 0 22px;
+  padding: 26px 28px;
+  border-radius: 24px;
+  background: var(--color-primary);
+  color: var(--color-white);
+  overflow: hidden;
+}
+.send-banner-copy h2 {
+  margin: 0 0 8px;
+  max-width: 520px;
+  color: var(--color-white);
+  font-size: clamp(22px, 2.4vw, 30px);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.send-banner-copy p {
+  margin: 0;
+  max-width: 520px;
+  color: #e3f3ea;
+  font-size: 0.9375rem;
+}
+.send-banner .stats-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+.send-banner .stat {
+  border: 0;
+  background: #00000024;
+  box-shadow: none;
+}
+.send-banner .stat span,
+.send-banner .stat small {
+  color: #e3f3ea;
+}
+.send-banner .stat strong {
+  color: var(--color-white);
+}
+
 .donor-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(220px, 1fr);
-  gap: 28px;
-  margin-top: 28px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 24px;
+  margin-top: 6px;
   align-items: start;
 }
 .donor-sheet {
+  min-width: 0;
+}
+.checkout-step,
+.posted-donation {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   padding: var(--space-card);
@@ -14,16 +63,65 @@
   box-shadow: var(--shadow-card);
   min-width: 0;
 }
+.checkout-step + .checkout-step {
+  margin-top: 14px;
+}
+.checkout-step h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+}
+.checkout-step > .form-hint:first-of-type {
+  margin: 0 0 4px;
+}
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.checkout-step.is-safety {
+  background: #fffaf2;
+  border-color: #f7d8b0;
+}
+.checkout-step.is-safety .step-number {
+  background: var(--color-warning);
+}
+.checkout-step.is-safety > .form-hint:first-of-type {
+  color: var(--color-warning);
+  font-weight: 650;
+}
+.extraction-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+}
+.extraction-source svg {
+  color: var(--color-primary);
+}
 .demo-label {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--color-border);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--color-surface-soft);
   color: var(--color-muted);
-  font-size: 14px;
+  font-size: 0.8125rem;
 }
 .donor-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
+  gap: 0 14px;
+}
+.donor-fields.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .donor-row {
   display: flex;
@@ -31,81 +129,191 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 20px;
 }
 .review-issues {
-  border-left: 3px solid var(--color-warning);
-  background: var(--color-warning-soft);
-  border-radius: var(--radius-control);
-  padding: 16px 20px;
-  font-size: 14px;
-  color: var(--color-warning);
-  margin: 20px 0;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 16px 0 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-danger-soft);
+  color: #8a1c14;
+  font-size: 0.875rem;
+}
+.review-issues > svg {
+  flex-shrink: 0;
+  color: var(--color-danger);
 }
 .review-issues ul {
+  margin: 4px 0 0;
   padding-left: 18px;
-  margin-bottom: 0;
-}
-.recent-donation {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--color-border);
-}
-.recent-donation:last-of-type {
-  border-bottom: 0;
-}
-.recent-donation .fb-button--ghost {
-  padding: 4px 0;
-  min-height: auto;
-  justify-content: flex-start;
-  text-align: left;
-}
-.recent-donation p {
-  margin: 5px 0;
-  color: var(--color-muted);
-  font-size: 14px;
 }
 .pickup-address {
-  border-top: 1px solid var(--color-border);
-  padding-top: 16px;
-  font-size: 14px;
-}
-.posted-donation {
-  margin-top: 24px;
-}
-.posted-donation dl {
+  max-width: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-}
-.posted-donation dt {
-  font-size: 14px;
-  color: var(--color-muted);
-}
-.posted-donation dd {
-  margin: 5px 0;
-  font-size: 16px;
-}
-.eligibility-demo {
-  margin: 24px 0;
-  padding-top: 12px;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding-top: 14px;
   border-top: 1px solid var(--color-border);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.pickup-address svg {
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+/* Order summary: sticky like a delivery checkout total, with the single confirmation. */
+.donor-aside {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.is-checkout .donor-aside {
+  position: sticky;
+  top: 88px;
+}
+.order-summary {
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  background: var(--color-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-raised);
+}
+.order-summary .food-tile--large {
+  height: 128px;
+}
+.order-summary-body {
+  padding: 18px 20px 20px;
+}
+.order-summary-body h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.order-summary-body > .muted {
+  margin: 2px 0 0;
+}
+.summary-rows {
+  margin: 14px 0 0;
+}
+.summary-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border);
+}
+.summary-rows dt {
+  font-size: 0.8125rem;
+}
+.summary-rows dd {
+  margin: 0;
+  text-align: right;
+  font-size: 0.8125rem;
+}
+.order-summary .confirmation {
+  margin: 14px 0;
+  font-size: 0.8125rem;
+}
+.order-submit {
+  width: 100%;
+}
+.order-footnote {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
+.recent-donations {
+  margin-top: 26px;
+}
+.donor-aside .recent-donations {
+  margin-top: 0;
+}
+.recent-donations h2 {
+  margin: 0 0 12px;
+  font-size: 1.0625rem;
+}
+.recent-donation .fb-button--ghost {
+  padding: 0;
+  min-height: auto;
+  justify-content: flex-start;
+  color: var(--color-heading);
+  font-size: 0.9375rem;
+  text-align: left;
+  white-space: normal;
+}
+.recent-donation .fb-button--ghost:hover:not(:disabled) {
+  background: transparent;
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+/* Tracking: progress on the left, the confirmed details beside it. */
+.posted-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 6px;
+}
+.posted-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.posted-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.posted-head h2 {
+  margin: 0;
+}
+.posted-head p {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.posted-actions {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
+  justify-content: flex-start;
+}
+.panel-title {
+  margin: 0 0 4px;
+  font-size: 1rem;
 }
 .eligibility-decision {
   border-bottom: 1px solid var(--color-border);
-  padding: 14px 0;
-  font-size: 14px;
+  padding: 12px 0;
+  font-size: 0.875rem;
 }
-@media (max-width: 800px) {
-  .donor-columns {
+.eligibility-demo h3 {
+  margin-top: 0;
+}
+@media (max-width: 960px) {
+  .send-banner,
+  .donor-columns,
+  .posted-layout {
     grid-template-columns: 1fr;
   }
-}
-@media (max-width: 450px) {
-  .donor-sheet {
-    padding: var(--space-card);
+  .is-checkout .donor-aside {
+    position: static;
   }
-  .donor-fields {
+}
+@media (max-width: 520px) {
+  .send-banner {
+    padding: 20px;
+  }
+  .send-banner .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .donor-fields,
+  .donor-fields.is-three {
     grid-template-columns: 1fr;
-    gap: 0;
   }
 }

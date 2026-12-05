@@ -1,0 +1,235 @@
+/* Driver layout: each run reads like a delivery job, with its route beside it. */
+.driver-origin {
+  margin: 0 0 8px;
+}
+.origin-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.origin-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+.origin-text {
+  flex: 1;
+  min-width: 0;
+}
+.origin-text h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.origin-current {
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.origin-actions {
+  flex-shrink: 0;
+}
+.origin-help {
+  margin: 12px 0 0;
+  font-size: 0.8125rem;
+}
+.driver-origin .notice {
+  margin: 12px 0 0;
+}
+.driver-origin form {
+  margin-top: 14px;
+}
+.origin-coordinates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.run-list {
+  display: grid;
+  gap: 16px;
+}
+.run-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.run-card.is-assigned {
+  border-color: #bfe3cf;
+  box-shadow:
+    0 0 0 3px var(--color-primary-soft),
+    var(--shadow-card);
+}
+.run-body {
+  min-width: 0;
+  padding: var(--space-card);
+}
+.run-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.run-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.run-head .eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+}
+.run-head h3 {
+  margin: 2px 0;
+  font-size: 1.25rem;
+}
+.run-head p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.run-body .workflow-progress {
+  margin: 18px 0 4px;
+}
+.run-stops {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.run-stops li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+}
+.run-stops li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 30px;
+  bottom: -12px;
+  border-left: 2px dashed var(--color-border-strong);
+}
+.stop-marker {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+.stop-marker.is-dropoff {
+  background: var(--color-primary);
+}
+.run-stops strong {
+  display: block;
+  padding-top: 3px;
+  font-size: 0.9375rem;
+}
+.run-stops p {
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+}
+.run-stops .address {
+  border: 0;
+  padding: 0;
+}
+.run-stops a {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.notebox {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-warning-soft);
+  font-size: 0.875rem;
+}
+.notebox svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-warning);
+}
+.notebox p {
+  margin: 0;
+}
+.run-actions {
+  margin-top: 16px;
+}
+.pickup-check {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+}
+.pickup-check h4 {
+  margin: 0 0 10px;
+  font-size: 0.9375rem;
+}
+.pickup-check input[type='number'] {
+  max-width: 200px;
+}
+.run-complete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-weight: 700;
+}
+.run-map {
+  min-width: 0;
+  padding: 12px;
+  border-left: 1px solid var(--color-border);
+  background: #fbfbf9;
+}
+.run-map .route-map {
+  position: sticky;
+  top: 88px;
+}
+@media (max-width: 900px) {
+  .run-card {
+    grid-template-columns: 1fr;
+  }
+  .run-map {
+    order: -1;
+    border-left: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  /* RouteMap sets its height inline; a phone needs a shorter map above the job. */
+  .run-map .route-map {
+    position: static;
+    height: 220px !important;
+  }
+}
+@media (max-width: 640px) {
+  .origin-bar {
+    flex-wrap: wrap;
+  }
+  .origin-actions {
+    width: 100%;
+  }
+  .origin-coordinates {
+    grid-template-columns: 1fr;
+  }
+}

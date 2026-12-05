@@ -18,7 +18,8 @@
     <#if themeResources?? && themeResources.favicons?has_content>
         <@themeResourceTags.renderFavicons themeResources.favicons url.resourcesPath />
     <#else>
-        <link rel="icon" href="${url.resourcesPath}/img/favicon.ico" />
+        <link rel="icon" href="${url.resourcesPath}/img/favicon.ico" sizes="32x32" />
+        <link rel="icon" type="image/svg+xml" href="${url.resourcesPath}/img/favicon.svg" />
     </#if>
     <#if themeResources?? && themeResources.stylesCommon?has_content>
         <@themeResourceTags.renderStyles themeResources.stylesCommon url.resourcesCommonPath />
@@ -107,15 +108,15 @@
     </div>
     <main class="fb-auth-stage">
         <aside class="fb-auth-showcase" aria-hidden="true">
-            <span class="fb-showcase-eyebrow">FROM SURPLUS TO SOMETHING GOOD</span>
+            <span class="fb-showcase-eyebrow">From surplus to something good</span>
             <img class="fb-auth-hero-img" src="${url.resourcesPath}/img/auth-hero.jpg" alt="" width="896" height="760" />
-            <p class="fb-showcase-title">Less food wasted.<br /><em>More community nourished.</em></p>
-            <div class="fb-showcase-journey">
-                <span>Share</span>
-                <i></i>
-                <span>Connect</span>
-                <i></i>
-                <span>Deliver</span>
+            <div class="fb-showcase-copy">
+                <p class="fb-showcase-title">Less food wasted.<br /><em>More community nourished.</em></p>
+                <div class="fb-showcase-roles">
+                    <span>Kitchens send</span>
+                    <span>Organizations accept</span>
+                    <span>Volunteers deliver</span>
+                </div>
             </div>
         </aside>
         <div class="${properties.kcFormCardClass!}">

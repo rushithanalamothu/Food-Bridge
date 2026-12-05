@@ -16,6 +16,9 @@ import { cancelDonation } from '../../api/workflow';
 import { getDraft } from '../../api/intake';
 import { locationInput, locationInstant, parseAllergens } from '../../api/time';
 import { useEffect, useRef, useState } from 'react';
+import { MapPin, OctagonAlert, Sparkles } from 'lucide-react';
+import { FoodTile } from '../../components/WorkspaceIcon';
+import { StepTracker, donationSteps } from '../../components/Delivery';
 import type { FormEvent } from 'react';
 import type {
   DonationInput,
@@ -37,6 +40,106 @@ import {
   submitDonation,
 } from '../../api/intake';
 import './donor.css';
+
+type ReviewSummary = Record<
+  | 'food_name'
+  | 'quantity_kg'
+  | 'portions'
+  | 'category'
+  | 'storage'
+  | 'allergens'
+  | 'safe_use_by'
+  | 'start'
+  | 'end',
+  string
+>;
+const EMPTY_SUMMARY: ReviewSummary = {
+  food_name: '',
+  quantity_kg: '',
+  portions: '',
+  category: '',
+  storage: '',
+  allergens: '',
+  safe_use_by: '',
+  start: '',
+  end: '',
+};
+/** The order-summary card mirrors the review form as the donor edits it. */
+function readSummary(form: HTMLFormElement | null): ReviewSummary {
+  if (!form) return EMPTY_SUMMARY;
+  const values = new FormData(form);
+  const text = (key: keyof ReviewSummary) => String(values.get(key) ?? '').trim();
+  return Object.fromEntries(
+    Object.keys(EMPTY_SUMMARY).map((key) => [key, text(key as keyof ReviewSummary)]),
+  ) as ReviewSummary;
+}
+/** A datetime-local value, shown as entered (pickup-location time), e.g. "Dec 4, 6:00 PM". */
+function shortTime(value: string) {
+  const [day, time] = value.split('T');
+  if (!day || !time) return value;
+  const [year, month, date] = day.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, date, hour, minute)));
+}
+
+function RecentDonations({
+  recent,
+  nextCursor,
+  paging,
+  onSelect,
+  onLoadMore,
+}: {
+  recent: IntakeDonationRead[];
+  nextCursor: string | null | undefined;
+  paging: boolean;
+  onSelect: (item: IntakeDonationRead) => void;
+  onLoadMore: () => void;
+}) {
+  return (
+    <section className="recent-donations" aria-labelledby="recent-donations-title">
+      <h2 id="recent-donations-title">Your latest donations</h2>
+      {recent.length === 0 ? (
+        <p className="form-hint">Posted donations will appear here.</p>
+      ) : (
+        <div className="row-list">
+          {recent.map((item) => (
+            <div className="recent-donation list-row" key={item.donation.id}>
+              <FoodTile category={item.donation.category} />
+              <div className="row-main">
+                <Button type="button" variant="ghost" onClick={() => onSelect(item)}>
+                  {item.donation.food_name}
+                </Button>
+                <p>
+                  {item.donation.quantity_kg} kg · Pickup by{' '}
+                  {formatTime(
+                    item.donation.pickup_window.end,
+                    item.donation.pickup_location.timezone,
+                  )}
+                </p>
+              </div>
+              <div className="row-side">
+                <StatusBadge status={item.donation.status} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {nextCursor && (
+        <div className="load-more">
+          <Button type="button" variant="secondary" busy={paging} onClick={onLoadMore}>
+            Load older donations
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function errorText(error: unknown) {
   return error instanceof IntakeApiError
@@ -74,6 +177,7 @@ export function DonorPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [reviewed, setReviewed] = useState(false);
+  const [summary, setSummary] = useState<ReviewSummary>(EMPTY_SUMMARY);
   const [evaluation, setEvaluation] = useState<EvaluationRead>();
   const [polling, setPolling] = useState(false);
   const [pollRun, setPollRun] = useState(0);
@@ -348,6 +452,27 @@ export function DonorPage() {
     }
   }
 
+  useEffect(() => {
+    // The review form renders with the draft's values; mirror them once it is in the page.
+    setSummary(readSummary(formRef.current));
+  }, [draft?.id, draft?.version]);
+
+  async function loadOlder() {
+    if (!nextCursor) return;
+    setPaging(true);
+    const requestedSnapshot = dashboard.data;
+    try {
+      const page = await listDonations(nextCursor);
+      if (latestSnapshot.current !== requestedSnapshot) return;
+      setRecent((old) => [...old, ...page.items]);
+      setNextCursor(page.next_cursor);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setPaging(false);
+    }
+  }
+
   function startAgain() {
     stopDraftRecovery();
     selection.current = { id: undefined };
@@ -366,6 +491,14 @@ export function DonorPage() {
   }
 
   const fields = draft?.extraction.fields;
+  const timezone = draft?.pickup_location.timezone ?? 'America/Los_Angeles';
+  const inProgress = recent.filter((item) =>
+    ['submitted', 'matching', 'offered', 'reserved', 'pickup_assigned', 'picked_up'].includes(
+      item.donation.status,
+    ),
+  ).length;
+  const deliveredItems = recent.filter((item) => item.donation.status === 'delivered');
+  const deliveredKg = deliveredItems.reduce((total, item) => total + item.donation.quantity_kg, 0);
   return (
     <section className="donor-workspace">
       <WorkspaceHeader
@@ -375,44 +508,41 @@ export function DonorPage() {
         refresh={refreshWorkspace}
         loading={dashboard.loading || (setupLoading && !identity)}
       />
-      <WorkflowProgress
-        steps={['Describe', 'Review', 'Post']}
-        current={posted ? 2 : draft ? 1 : 0}
-        complete={!!posted}
-        label="Donation progress"
-      />
-      <Stats
-        items={[
-          { label: 'Donations on this page', value: recent.length },
-          {
-            label: 'In progress',
-            value: recent.filter((item) =>
-              [
-                'submitted',
-                'matching',
-                'offered',
-                'reserved',
-                'pickup_assigned',
-                'picked_up',
-              ].includes(item.donation.status),
-            ).length,
-          },
-          {
-            label: 'Delivered on this page',
-            value: recent.filter((item) => item.donation.status === 'delivered').length,
-          },
-        ]}
-      />
+      {!posted && !draft && (
+        <div className="send-banner">
+          <div className="send-banner-copy">
+            <h2>Extra food today? Send it where it’s needed.</h2>
+            <p>
+              Describe what’s left over. FoodBridge finds a nearby organization that can take it in
+              time and arranges a volunteer driver to your door.
+            </p>
+          </div>
+          <Stats
+            items={[
+              { label: 'Donations on this page', value: recent.length },
+              { label: 'In progress', value: inProgress },
+              {
+                label: 'Delivered on this page',
+                value: deliveredItems.length,
+                hint: deliveredKg ? `${Math.round(deliveredKg * 10) / 10} kg of food` : undefined,
+              },
+            ]}
+          />
+        </div>
+      )}
+      {!posted && (
+        <WorkflowProgress
+          steps={['Describe', 'Review', 'Post']}
+          current={draft ? 1 : 0}
+          complete={false}
+          label="Donation progress"
+        />
+      )}
       {notice && (
         <p role="status" className="notice">
           {notice}
         </p>
       )}
-      <p>
-        {posted
-          ? 'Your confirmed details and latest workflow status are shown below.'
-          : 'Describe the food, then check the details before posting.'}
-      </p>
       {identity?.mode === 'local_demo' && (
         <p className="demo-label">
           Local demo identity · {identity.display_name} · synthetic organization. Extraction and
@@ -451,17 +581,22 @@ export function DonorPage() {
         </div>
       )}
       {identity && !posted && (
-        <div className="donor-columns">
+        <div className={draft ? 'donor-columns is-checkout' : 'donor-columns'}>
           <div className="donor-sheet">
             {!draft ? (
-              <form onSubmit={(event) => void describe(event)}>
-                <h2>1. What do you have?</h2>
+              <form className="checkout-step" onSubmit={(event) => void describe(event)}>
+                <h2>
+                  <span className="step-number">1</span>What are you sending?
+                </h2>
+                <p className="form-hint">
+                  Say it however you like. We fill in the details for you to check next.
+                </p>
                 <label htmlFor="description">Food description</label>
                 <textarea
                   id="description"
                   required
                   maxLength={policy?.max_description_length ?? 2000}
-                  rows={7}
+                  rows={6}
                   value={description}
                   onChange={(event) => {
                     stopDraftRecovery();
@@ -484,427 +619,506 @@ export function DonorPage() {
               </form>
             ) : (
               <form
+                id="donation-review"
                 ref={formRef}
                 onSubmit={(event) => void post(event)}
                 onChange={() => {
                   stopDraftRecovery();
                   setReviewed(false);
                   submitKey.current = crypto.randomUUID();
+                  setSummary(readSummary(formRef.current));
                 }}
               >
-                <div className="donor-row">
-                  <h2>2. Check the details</h2>
-                  <Button
-                    variant="secondary"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      stopDraftRecovery();
-                      setDraft(undefined);
-                      draftKey.current = crypto.randomUUID();
-                    }}
-                  >
-                    Edit description
-                  </Button>
-                </div>
-                <p className="form-hint">
-                  {draft.extraction.provider === 'rules'
-                    ? 'Basic extraction · no model used'
-                    : `Model proposal · ${draft.extraction.provider} · ${draft.extraction.model}`}
-                  . Every field can be corrected.
-                </p>
-                {(draft.extraction.issues ?? []).length > 0 && (
-                  <div className="review-issues">
-                    <strong>Please review</strong>
-                    <ul>
-                      {(draft.extraction.issues ?? []).map((issue, i) => (
-                        <li key={`${issue.field}-${i}`}>{issue.message}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <label htmlFor="food_name">Food name</label>
-                <input
-                  id="food_name"
-                  name="food_name"
-                  required
-                  maxLength={200}
-                  defaultValue={fields?.food_name ?? ''}
-                />
-                <div className="donor-fields">
-                  <div>
-                    <label htmlFor="quantity_kg">Weight, kg</label>
-                    <input
-                      id="quantity_kg"
-                      name="quantity_kg"
-                      type="number"
-                      min="0.001"
-                      step="0.001"
-                      required
-                      defaultValue={fields?.quantity_kg ?? ''}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="portions">
-                      Meals / portions{' '}
-                      {policy?.required_fields?.includes('portions') ? '(required)' : '(optional)'}
-                    </label>
-                    <input
-                      id="portions"
-                      name="portions"
-                      required={policy?.required_fields?.includes('portions')}
-                      type="number"
-                      min="1"
-                      step="1"
-                      defaultValue={fields?.portions ?? ''}
-                    />
-                  </div>
-                </div>
-                <div className="donor-fields">
-                  <div>
-                    <label htmlFor="category">Category</label>
-                    <select
-                      id="category"
-                      name="category"
-                      required
-                      defaultValue={fields?.category ?? ''}
+                <div className="checkout-step">
+                  <div className="donor-row">
+                    <h2>
+                      <span className="step-number">2</span>Check the details
+                    </h2>
+                    <Button
+                      variant="secondary"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        stopDraftRecovery();
+                        setDraft(undefined);
+                        draftKey.current = crypto.randomUUID();
+                      }}
                     >
-                      <option value="" disabled>
-                        Select category
-                      </option>
-                      {['prepared_meals', 'produce', 'bakery', 'dairy', 'pantry', 'other'].map(
-                        (value) => (
-                          <option key={value} value={value}>
-                            {humanize(value)}
-                          </option>
-                        ),
-                      )}
-                    </select>
+                      Edit description
+                    </Button>
                   </div>
-                  <div>
-                    <label htmlFor="storage">Storage needed</label>
-                    <select
-                      id="storage"
-                      name="storage"
-                      required
-                      defaultValue={fields?.storage ?? ''}
-                    >
-                      <option value="" disabled>
-                        Select storage
-                      </option>
-                      <option value="ambient">Ambient</option>
-                      <option value="chilled">Chilled</option>
-                      <option value="frozen">Frozen</option>
-                    </select>
-                  </div>
-                </div>
-                <label htmlFor="packaging_type">
-                  Packaging{' '}
-                  {policy?.required_fields?.includes('packaging_type')
-                    ? '(required)'
-                    : '(optional)'}
-                </label>
-                <select
-                  id="packaging_type"
-                  name="packaging_type"
-                  required={policy?.required_fields?.includes('packaging_type')}
-                  defaultValue={fields?.packaging_type ?? ''}
-                >
-                  <option value="">Unspecified</option>
-                  <option value="boxed">Boxed</option>
-                  <option value="sealed">Sealed</option>
-                  <option value="bulk">Bulk</option>
-                  <option value="other">Other</option>
-                </select>
-                <label htmlFor="allergens">Allergens (comma separated, or “none”)</label>
-                <input
-                  id="allergens"
-                  name="allergens"
-                  required
-                  defaultValue={
-                    fields?.allergens == null
-                      ? ''
-                      : fields.allergens.length
-                        ? fields.allergens.join(', ')
-                        : 'none'
-                  }
-                  placeholder="soy, wheat"
-                />
-                <label htmlFor="dietary_tags">Dietary tags (optional)</label>
-                <input
-                  id="dietary_tags"
-                  name="dietary_tags"
-                  defaultValue={fields?.dietary_tags?.join(', ') ?? ''}
-                  placeholder="vegetarian"
-                />
-                <p className="form-hint">
-                  Times use the pickup location timezone: {draft.pickup_location.timezone}.
-                </p>
-                <div className="donor-fields">
-                  <div>
-                    <label htmlFor="start">Pickup starts</label>
-                    <input
-                      id="start"
-                      name="start"
-                      type="datetime-local"
-                      required
-                      defaultValue={
-                        fields?.pickup_window?.start
-                          ? locationInput(
-                              fields?.pickup_window?.start,
-                              draft.pickup_location.timezone ?? 'America/Los_Angeles',
-                            )
-                          : ''
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="end">Pickup ends</label>
-                    <input
-                      id="end"
-                      name="end"
-                      type="datetime-local"
-                      required
-                      defaultValue={
-                        fields?.pickup_window?.end
-                          ? locationInput(
-                              fields?.pickup_window?.end,
-                              draft.pickup_location.timezone ?? 'America/Los_Angeles',
-                            )
-                          : ''
-                      }
-                    />
-                  </div>
-                </div>
-                <label htmlFor="safe_use_by">Safe-use deadline (donor confirmed)</label>
-                <input
-                  id="safe_use_by"
-                  name="safe_use_by"
-                  type="datetime-local"
-                  required
-                  defaultValue={
-                    fields?.safe_use_by
-                      ? locationInput(
-                          fields?.safe_use_by,
-                          draft.pickup_location.timezone ?? 'America/Los_Angeles',
-                        )
-                      : ''
-                  }
-                />
-                <label htmlFor="handling_notes">
-                  Pickup / handling notes{' '}
-                  {policy?.required_fields?.includes('handling_notes')
-                    ? '(required)'
-                    : '(optional)'}
-                </label>
-                <textarea
-                  id="handling_notes"
-                  name="handling_notes"
-                  required={policy?.required_fields?.includes('handling_notes')}
-                  rows={2}
-                  maxLength={1000}
-                  defaultValue={fields?.handling_notes ?? ''}
-                />
-                <p className="pickup-address">Pickup: {draft.pickup_location.address}</p>
-                <label className="confirmation">
+                  <p className="form-hint extraction-source">
+                    <Sparkles size={14} aria-hidden="true" />
+                    {draft.extraction.provider === 'rules'
+                      ? 'Basic extraction · no model used'
+                      : `Model proposal · ${draft.extraction.provider} · ${draft.extraction.model}`}
+                    . Every field can be corrected.
+                  </p>
+                  {(draft.extraction.issues ?? []).length > 0 && (
+                    <div className="review-issues">
+                      <OctagonAlert size={20} aria-hidden="true" />
+                      <div>
+                        <strong>Please review</strong>
+                        <ul>
+                          {(draft.extraction.issues ?? []).map((issue, i) => (
+                            <li key={`${issue.field}-${i}`}>{issue.message}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+                  <label htmlFor="food_name">Food name</label>
                   <input
-                    type="checkbox"
-                    checked={reviewed}
-                    onChange={(event) => {
-                      event.stopPropagation();
-                      setReviewed(event.target.checked);
-                    }}
+                    id="food_name"
+                    name="food_name"
                     required
+                    maxLength={200}
+                    defaultValue={fields?.food_name ?? ''}
                   />
-                  I checked the quantities, allergens, storage and all times. These are the details
-                  I confirm.
-                </label>
-                <div className="actions form-actions">
-                  <Button type="submit" busy={busy} disabled={!reviewed}>
-                    {busy ? 'Posting…' : 'Confirm and post donation'}
-                  </Button>
+                  <div className="donor-fields is-three">
+                    <div>
+                      <label htmlFor="quantity_kg">Weight, kg</label>
+                      <input
+                        id="quantity_kg"
+                        name="quantity_kg"
+                        type="number"
+                        min="0.001"
+                        step="0.001"
+                        required
+                        defaultValue={fields?.quantity_kg ?? ''}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="portions">
+                        Meals / portions{' '}
+                        {policy?.required_fields?.includes('portions')
+                          ? '(required)'
+                          : '(optional)'}
+                      </label>
+                      <input
+                        id="portions"
+                        name="portions"
+                        required={policy?.required_fields?.includes('portions')}
+                        type="number"
+                        min="1"
+                        step="1"
+                        defaultValue={fields?.portions ?? ''}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="packaging_type">
+                        Packaging{' '}
+                        {policy?.required_fields?.includes('packaging_type')
+                          ? '(required)'
+                          : '(optional)'}
+                      </label>
+                      <select
+                        id="packaging_type"
+                        name="packaging_type"
+                        required={policy?.required_fields?.includes('packaging_type')}
+                        defaultValue={fields?.packaging_type ?? ''}
+                      >
+                        <option value="">Unspecified</option>
+                        <option value="boxed">Boxed</option>
+                        <option value="sealed">Sealed</option>
+                        <option value="bulk">Bulk</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="donor-fields">
+                    <div>
+                      <label htmlFor="category">Category</label>
+                      <select
+                        id="category"
+                        name="category"
+                        required
+                        defaultValue={fields?.category ?? ''}
+                      >
+                        <option value="" disabled>
+                          Select category
+                        </option>
+                        {['prepared_meals', 'produce', 'bakery', 'dairy', 'pantry', 'other'].map(
+                          (value) => (
+                            <option key={value} value={value}>
+                              {humanize(value)}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="storage">Storage needed</label>
+                      <select
+                        id="storage"
+                        name="storage"
+                        required
+                        defaultValue={fields?.storage ?? ''}
+                      >
+                        <option value="" disabled>
+                          Select storage
+                        </option>
+                        <option value="ambient">Ambient</option>
+                        <option value="chilled">Chilled</option>
+                        <option value="frozen">Frozen</option>
+                      </select>
+                    </div>
+                  </div>
+                  <label htmlFor="dietary_tags">Dietary tags (optional)</label>
+                  <input
+                    id="dietary_tags"
+                    name="dietary_tags"
+                    defaultValue={fields?.dietary_tags?.join(', ') ?? ''}
+                    placeholder="vegetarian"
+                  />
+                </div>
+                <div className="checkout-step is-safety">
+                  <h2>
+                    <span className="step-number">3</span>Confirm food safety
+                  </h2>
+                  <p className="form-hint">
+                    Only you know this. FoodBridge never guesses allergens or how long food is safe.
+                  </p>
+                  <label htmlFor="allergens">Allergens (comma separated, or “none”)</label>
+                  <input
+                    id="allergens"
+                    name="allergens"
+                    required
+                    defaultValue={
+                      fields?.allergens == null
+                        ? ''
+                        : fields.allergens.length
+                          ? fields.allergens.join(', ')
+                          : 'none'
+                    }
+                    placeholder="soy, wheat"
+                  />
+                  <label htmlFor="safe_use_by">Safe-use deadline (donor confirmed)</label>
+                  <input
+                    id="safe_use_by"
+                    name="safe_use_by"
+                    type="datetime-local"
+                    required
+                    defaultValue={
+                      fields?.safe_use_by ? locationInput(fields?.safe_use_by, timezone) : ''
+                    }
+                  />
+                  <p className="form-hint">We never offer the food past this time.</p>
+                </div>
+                <div className="checkout-step">
+                  <h2>
+                    <span className="step-number">4</span>Pickup
+                  </h2>
+                  <p className="form-hint">
+                    Times use the pickup location timezone: {draft.pickup_location.timezone}.
+                  </p>
+                  <div className="donor-fields">
+                    <div>
+                      <label htmlFor="start">Pickup starts</label>
+                      <input
+                        id="start"
+                        name="start"
+                        type="datetime-local"
+                        required
+                        defaultValue={
+                          fields?.pickup_window?.start
+                            ? locationInput(fields?.pickup_window?.start, timezone)
+                            : ''
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="end">Pickup ends</label>
+                      <input
+                        id="end"
+                        name="end"
+                        type="datetime-local"
+                        required
+                        defaultValue={
+                          fields?.pickup_window?.end
+                            ? locationInput(fields?.pickup_window?.end, timezone)
+                            : ''
+                        }
+                      />
+                    </div>
+                  </div>
+                  <label htmlFor="handling_notes">
+                    Pickup / handling notes{' '}
+                    {policy?.required_fields?.includes('handling_notes')
+                      ? '(required)'
+                      : '(optional)'}
+                  </label>
+                  <textarea
+                    id="handling_notes"
+                    name="handling_notes"
+                    required={policy?.required_fields?.includes('handling_notes')}
+                    rows={2}
+                    maxLength={1000}
+                    defaultValue={fields?.handling_notes ?? ''}
+                  />
+                  <p className="pickup-address">
+                    <MapPin size={16} aria-hidden="true" />
+                    Pickup: {draft.pickup_location.address}
+                  </p>
                 </div>
               </form>
             )}
           </div>
-          <aside>
-            <h2>Your latest donations</h2>
-            {recent.length === 0 ? (
-              <p className="form-hint">Posted donations will appear here.</p>
-            ) : (
-              recent.map((item) => (
-                <div className="recent-donation" key={item.donation.id}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      selectDonation(item);
-                      setError('');
-                    }}
-                  >
-                    {item.donation.food_name}
-                  </Button>
-                  <p>
-                    {item.donation.quantity_kg} kg · <StatusBadge status={item.donation.status} />
+          <aside className="donor-aside">
+            {draft ? (
+              <div className="order-summary">
+                <FoodTile category={summary.category || undefined} large />
+                <div className="order-summary-body">
+                  <h2>{summary.food_name || 'Your donation'}</h2>
+                  <p className="muted">
+                    {[
+                      summary.quantity_kg && `${summary.quantity_kg} kg`,
+                      summary.portions && `about ${summary.portions} portions`,
+                      summary.category && humanize(summary.category),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Details from your description'}
                   </p>
-                  <p>
-                    Pickup by{' '}
-                    {formatTime(
-                      item.donation.pickup_window.end,
-                      item.donation.pickup_location.timezone,
-                    )}
+                  <dl className="summary-rows">
+                    <div>
+                      <dt>From</dt>
+                      <dd>{draft.pickup_location.address}</dd>
+                    </div>
+                    <div>
+                      <dt>Pickup</dt>
+                      <dd>
+                        {summary.start && summary.end
+                          ? `${shortTime(summary.start)} – ${shortTime(summary.end)}`
+                          : 'Add a pickup window'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Storage</dt>
+                      <dd>{summary.storage ? humanize(summary.storage) : 'Choose storage'}</dd>
+                    </div>
+                    <div>
+                      <dt>Allergens</dt>
+                      <dd>{summary.allergens || 'Confirm allergens'}</dd>
+                    </div>
+                    <div>
+                      <dt>Safe until</dt>
+                      <dd>
+                        {summary.safe_use_by ? shortTime(summary.safe_use_by) : 'Confirm a time'}
+                      </dd>
+                    </div>
+                  </dl>
+                  <label className="confirmation">
+                    <input
+                      type="checkbox"
+                      form="donation-review"
+                      checked={reviewed}
+                      onChange={(event) => {
+                        event.stopPropagation();
+                        setReviewed(event.target.checked);
+                      }}
+                      required
+                    />
+                    I checked the quantities, allergens, storage and all times. These are the
+                    details I confirm.
+                  </label>
+                  <Button
+                    type="submit"
+                    form="donation-review"
+                    size="large"
+                    className="order-submit"
+                    busy={busy}
+                    disabled={!reviewed}
+                  >
+                    {busy ? 'Posting…' : 'Confirm and post donation'}
+                  </Button>
+                  <p className="form-hint order-footnote">
+                    Free · you can cancel any time before pickup.
                   </p>
                 </div>
-              ))
-            )}
-            {nextCursor && (
-              <div className="load-more">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  busy={paging}
-                  onClick={async () => {
-                    setPaging(true);
-                    const requestedSnapshot = dashboard.data;
-                    try {
-                      const page = await listDonations(nextCursor);
-                      if (latestSnapshot.current !== requestedSnapshot) return;
-                      setRecent((old) => [...old, ...page.items]);
-                      setNextCursor(page.next_cursor);
-                    } catch (e) {
-                      setError(errorText(e));
-                    } finally {
-                      setPaging(false);
-                    }
-                  }}
-                >
-                  Load older donations
-                </Button>
               </div>
+            ) : (
+              <RecentDonations
+                recent={recent}
+                nextCursor={nextCursor}
+                paging={paging}
+                onSelect={(item) => {
+                  selectDonation(item);
+                  setError('');
+                }}
+                onLoadMore={loadOlder}
+              />
             )}
           </aside>
         </div>
       )}
+      {identity && !posted && draft && (
+        <RecentDonations
+          recent={recent}
+          nextCursor={nextCursor}
+          paging={paging}
+          onSelect={(item) => {
+            selectDonation(item);
+            setError('');
+          }}
+          onLoadMore={loadOlder}
+        />
+      )}
       {posted && (
-        <div className="donor-sheet posted-donation" aria-live="polite">
-          <h2>{posted.donation.food_name}</h2>
-          <p>
-            {posted.donation.quantity_kg} kg · {posted.donation.portions ?? 'Unspecified'} portions
-          </p>
-          <dl>
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <StatusBadge status={posted.donation.status} />
-              </dd>
-            </div>
-            <div>
-              <dt>Urgency</dt>
-              <dd>{humanize(posted.urgency.priority)} · confirmed-deadline rule</dd>
-            </div>
-            <div>
-              <dt>Pickup ends</dt>
-              <dd>
-                {formatTime(
-                  posted.donation.pickup_window.end,
-                  posted.donation.pickup_location.timezone,
-                )}
-              </dd>
-            </div>
-          </dl>
-          <p className="form-hint">
-            ID: {posted.donation.id}. Status updates follow confirmed workflow changes. Matching
-            requires an available matching service.
-          </p>
-          {identity?.mode === 'local_demo' &&
-            ['submitted', 'matching', 'offered'].includes(posted.donation.status) && (
-              <div className="eligibility-demo">
-                <h3>Try the eligibility worker</h3>
-                <p className="form-hint">
-                  Uses synthetic recipients, a 14-minute route and a demo driver. It does not
-                  reserve or match the food.
+        <div className="posted-layout">
+          <div className="donor-sheet posted-donation" aria-live="polite">
+            <div className="posted-head">
+              <FoodTile category={posted.donation.category} />
+              <div>
+                <h2>{posted.donation.food_name}</h2>
+                <p>
+                  {posted.donation.quantity_kg} kg · {posted.donation.portions ?? 'Unspecified'}{' '}
+                  portions
                 </p>
-                <Button type="button" onClick={() => void preview()} disabled={busy || polling}>
-                  {polling ? 'Worker evaluating…' : 'Check demo recipients'}
-                </Button>
-                {evaluation?.status === 'pending' && !polling && (
-                  <p role="status">
-                    Still queued. Check the intake worker / relay, then retry this button with the
-                    same request key.
-                  </p>
-                )}
-                {evaluation?.failure_code && (
-                  <p role="alert">{evaluation.failure_code.replaceAll('_', ' ')}</p>
-                )}
-                {evaluation?.result?.decisions.map((decision, index) => (
-                  <div className="eligibility-decision" key={decision.recipient_organization_id}>
-                    <strong>
-                      Demo recipient {index + 1}: {decision.eligible ? 'Eligible' : 'Not eligible'}
-                    </strong>
-                    <p>
-                      {decision.reasons.length
-                        ? decision.reasons.map((reason) => reason.replaceAll('_', ' ')).join(' · ')
-                        : 'Category, diet, storage, capacity, route and driver checks passed.'}
-                    </p>
-                  </div>
-                ))}
               </div>
-            )}
-          <div className="donor-row">
-            {[
-              'submitted',
-              'needs_review',
-              'matching',
-              'offered',
-              'reserved',
-              'pickup_assigned',
-            ].includes(posted.donation.status) && (
-              <ConfirmAction
-                label="Cancel donation"
-                danger
-                disabled={cancellation.busy}
-                onConfirm={() => {
-                  const selected = selection.current;
-                  void (async () => {
-                    try {
-                      await cancellation.run(
-                        `${posted.donation.id}:${posted.donation.version}:cancel`,
-                        (key) => cancelDonation(posted.donation.id, posted.donation.version, key),
-                      );
-                      if (selected === selection.current) {
-                        await refreshSelectedDonation();
-                        if (selected === selection.current)
-                          setNotice('Donation cancelled. Any active hold has been released.');
+              <StatusBadge status={posted.donation.status} />
+            </div>
+            <StepTracker
+              steps={donationSteps(posted.donation.status)}
+              label={`Progress for ${posted.donation.food_name}`}
+            />
+            <div className="donor-row posted-actions">
+              {[
+                'submitted',
+                'needs_review',
+                'matching',
+                'offered',
+                'reserved',
+                'pickup_assigned',
+              ].includes(posted.donation.status) && (
+                <ConfirmAction
+                  label="Cancel donation"
+                  danger
+                  disabled={cancellation.busy}
+                  onConfirm={() => {
+                    const selected = selection.current;
+                    void (async () => {
+                      try {
+                        await cancellation.run(
+                          `${posted.donation.id}:${posted.donation.version}:cancel`,
+                          (key) => cancelDonation(posted.donation.id, posted.donation.version, key),
+                        );
+                        if (selected === selection.current) {
+                          await refreshSelectedDonation();
+                          if (selected === selection.current)
+                            setNotice('Donation cancelled. Any active hold has been released.');
+                        }
+                        await dashboard.refresh();
+                      } catch (e) {
+                        await dashboard.refresh();
+                        if (selected === selection.current) setError(errorText(e));
                       }
-                      await dashboard.refresh();
-                    } catch (e) {
-                      await dashboard.refresh();
-                      if (selected === selection.current) setError(errorText(e));
-                    }
-                  })();
-                }}
+                    })();
+                  }}
+                >
+                  Cancel this donation and release any reservation before pickup?
+                </ConfirmAction>
+              )}
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => setHistory(posted.donation.id)}
               >
-                Cancel this donation and release any reservation before pickup?
-              </ConfirmAction>
-            )}
-            <Button
-              variant="secondary"
-              type="button"
-              onClick={() => setHistory(posted.donation.id)}
-            >
-              View donation history
-            </Button>
-            <Button
-              variant="secondary"
-              type="button"
-              onClick={() => void refreshSelectedDonation()}
-            >
-              Refresh status
-            </Button>
-            <Button type="button" onClick={startAgain}>
-              Post another donation
-            </Button>
+                View donation history
+              </Button>
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => void refreshSelectedDonation()}
+              >
+                Refresh status
+              </Button>
+              <Button type="button" onClick={startAgain}>
+                Post another donation
+              </Button>
+            </div>
           </div>
+          <aside className="donor-aside">
+            <div className="panel">
+              <h2 className="panel-title">Donation details</h2>
+              <dl className="detail-grid">
+                <div>
+                  <dt>Status</dt>
+                  <dd>{humanize(posted.donation.status)}</dd>
+                </div>
+                <div>
+                  <dt>Urgency</dt>
+                  <dd>{humanize(posted.urgency.priority)} · confirmed-deadline rule</dd>
+                </div>
+                <div>
+                  <dt>Pickup ends</dt>
+                  <dd>
+                    {formatTime(
+                      posted.donation.pickup_window.end,
+                      posted.donation.pickup_location.timezone,
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Safe use by</dt>
+                  <dd>
+                    {formatTime(
+                      posted.donation.safe_use_by,
+                      posted.donation.pickup_location.timezone,
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Storage</dt>
+                  <dd>{humanize(posted.donation.storage)}</dd>
+                </div>
+                <div>
+                  <dt>Allergens</dt>
+                  <dd>{posted.donation.allergens.join(', ') || 'None declared'}</dd>
+                </div>
+              </dl>
+              <p className="form-hint">
+                ID: {posted.donation.id}. Status updates follow confirmed workflow changes. Matching
+                requires an available matching service.
+              </p>
+            </div>
+            {identity?.mode === 'local_demo' &&
+              ['submitted', 'matching', 'offered'].includes(posted.donation.status) && (
+                <div className="eligibility-demo panel">
+                  <h3>Try the eligibility worker</h3>
+                  <p className="form-hint">
+                    Uses synthetic recipients, a 14-minute route and a demo driver. It does not
+                    reserve or match the food.
+                  </p>
+                  <Button type="button" onClick={() => void preview()} disabled={busy || polling}>
+                    {polling ? 'Worker evaluating…' : 'Check demo recipients'}
+                  </Button>
+                  {evaluation?.status === 'pending' && !polling && (
+                    <p role="status">
+                      Still queued. Check the intake worker / relay, then retry this button with the
+                      same request key.
+                    </p>
+                  )}
+                  {evaluation?.failure_code && (
+                    <p role="alert">{evaluation.failure_code.replaceAll('_', ' ')}</p>
+                  )}
+                  {evaluation?.result?.decisions.map((decision, index) => (
+                    <div className="eligibility-decision" key={decision.recipient_organization_id}>
+                      <strong>
+                        Demo recipient {index + 1}:{' '}
+                        {decision.eligible ? 'Eligible' : 'Not eligible'}
+                      </strong>
+                      <p>
+                        {decision.reasons.length
+                          ? decision.reasons
+                              .map((reason) => reason.replaceAll('_', ' '))
+                              .join(' · ')
+                          : 'Category, diet, storage, capacity, route and driver checks passed.'}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+          </aside>
         </div>
       )}
       {history && (

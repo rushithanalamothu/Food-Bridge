@@ -11,7 +11,7 @@ import asyncio
 import base64
 import json
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -65,6 +65,7 @@ from foodbridge.domain.workflow import (
     ServiceHealthItem,
     SessionMembership,
     SystemHealthRead,
+    WeeklyDelivery,
 )
 from foodbridge.integrations.email import valid_email
 
@@ -904,6 +905,46 @@ class AdminService:
         )
 
 
+DELIVERY_TREND_WEEKS = 8
+
+
+def week_start(moment: datetime) -> date:
+    """Monday of the UTC week containing ``moment``."""
+    day = moment.astimezone(UTC).date()
+    return day - timedelta(days=day.weekday())
+
+
+def delivery_trend_start(now: datetime, weeks: int = DELIVERY_TREND_WEEKS) -> datetime:
+    first_week = week_start(now) - timedelta(weeks=weeks - 1)
+    return datetime.combine(first_week, time.min, tzinfo=UTC)
+
+
+def weekly_deliveries(
+    rows, now: datetime, weeks: int = DELIVERY_TREND_WEEKS
+) -> list[WeeklyDelivery]:
+    """Bucket ``(delivered_at, quantity_kg)`` rows into the last ``weeks`` UTC weeks.
+
+    Every week is present, oldest first, so a quiet week reads as zero rather than a gap.
+    The last bucket is the current week so far. Rows outside the window are ignored.
+    """
+    current = week_start(now)
+    starts = [current - timedelta(weeks=weeks - 1 - index) for index in range(weeks)]
+    totals = {start: [Decimal(0), 0] for start in starts}
+    for delivered_at, quantity_kg in rows:
+        bucket = totals.get(week_start(delivered_at))
+        if bucket is not None:
+            bucket[0] += Decimal(quantity_kg)
+            bucket[1] += 1
+    return [
+        WeeklyDelivery(
+            week_start=start,
+            delivered_kg=float(round(totals[start][0], 3)),
+            delivered_count=totals[start][1],
+        )
+        for start in starts
+    ]
+
+
 class DashboardService:
     def __init__(self, database_url: str, clock=utcnow):
         self.sessions = session_factory(database_url)
@@ -1127,6 +1168,11 @@ class DashboardService:
                     delivered_kg = (
                         session.scalar(select(func.coalesce(func.sum(Impact.quantity_kg), 0))) or 0
                     )
+                    trend_rows = session.execute(
+                        select(Impact.delivered_at, Impact.quantity_kg).where(
+                            Impact.delivered_at >= delivery_trend_start(now)
+                        )
+                    ).all()
                 else:
                     total_orgs = len(operator_orgs)
                     active_orgs = len(operator_orgs)
@@ -1167,6 +1213,14 @@ class DashboardService:
                         )
                         or 0
                     )
+                    trend_rows = session.execute(
+                        select(Impact.delivered_at, Impact.quantity_kg)
+                        .join(Donation, Donation.id == Impact.donation_id)
+                        .where(
+                            Donation.donor_organization_id.in_(operator_orgs),
+                            Impact.delivered_at >= delivery_trend_start(now),
+                        )
+                    ).all()
                 operations_summary = OperationsDashboardSummary(
                     total_organizations=int(total_orgs),
                     active_organizations=int(active_orgs),
@@ -1175,6 +1229,7 @@ class DashboardService:
                     open_failures_count=int(open_failures),
                     active_donations_count=int(active_donations),
                     delivered_kg=float(delivered_kg),
+                    delivered_by_week=weekly_deliveries(trend_rows, now),
                 )
 
             return HomeDashboardRead(

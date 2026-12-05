@@ -426,11 +426,28 @@ test('admin console manages users/roles, organizations, audit log, and live syst
     await expect(nav.getByRole('link', { name: workspace, exact: true })).toHaveCount(0);
   }
 
-  // Users & Roles (default tab)
+  // Platform overview (default tab): decisions link to the tab that resolves them.
+  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByRole('heading', { name: 'Platform overview' })).toBeVisible();
+  await expect(page.getByText('Downtown Pantry needs review')).toBeVisible();
+  await expect(page.getByText('Alex Pending is waiting for a role')).toBeVisible();
+  await expect(page.getByText('Sam Undecided is waiting for a role')).toBeVisible();
+  await expect(page.getByText('All systems healthy')).toBeVisible();
+  const overviewAudit = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze();
+  expect(overviewAudit.violations).toEqual([]);
+  await page.getByRole('button', { name: 'Assign role' }).first().click();
+
+  // Users & Roles
   await expect(page.getByRole('tab', { name: 'Users & Roles' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
+  await expect(page).toHaveURL(/\/admin\?tab=users$/);
   const adminCard = page.locator('article').filter({ hasText: 'admin-sub-1' });
   await expect(adminCard.getByText('Pending access')).toHaveCount(0);
   await expect(adminCard.getByRole('button', { name: 'Deactivate user' })).toHaveCount(0);

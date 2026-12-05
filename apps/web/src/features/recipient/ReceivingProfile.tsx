@@ -9,7 +9,16 @@ import type {
 import { saveReceivingProfile } from '../../api/workflow';
 import { useCommand } from '../../hooks/useWorkspace';
 import { locationInput, locationInstant } from '../../api/time';
-import { Notice, humanize } from '../../components/Workspace';
+import { Notice, formatTime, humanize } from '../../components/Workspace';
+import { FoodTile } from '../../components/WorkspaceIcon';
+import { Check, Clock, MapPin, Package, Snowflake, ThermometerSnowflake } from 'lucide-react';
+
+/** Storage type icon shared by the receiver's capacity numbers and preferences. */
+export function StorageIcon({ storage, size = 16 }: { storage: string; size?: number }) {
+  const Icon =
+    storage === 'chilled' ? Snowflake : storage === 'frozen' ? ThermometerSnowflake : Package;
+  return <Icon size={size} aria-hidden="true" />;
+}
 
 const categories: Category[] = ['prepared_meals', 'produce', 'bakery', 'dairy', 'pantry', 'other'];
 const storageTypes: Storage[] = ['ambient', 'chilled', 'frozen'];
@@ -84,9 +93,12 @@ export function ReceivingProfile({
     }
   }
   return (
-    <section className="card">
-      <div className="section-heading">
-        <h2>Receiving preferences</h2>
+    <section className="card receiving-profile" aria-labelledby="receiving-profile-title">
+      <div className="profile-heading">
+        <div>
+          <p className="kicker">What we accept</p>
+          <h2 id="receiving-profile-title">Receiving preferences</h2>
+        </div>
         {!editing && (
           <Button
             variant="secondary"
@@ -122,41 +134,83 @@ export function ReceivingProfile({
       )}
       {!editing ? (
         <>
-          <p>{value.profile.accepted_categories.map(humanize).join(' · ')}</p>
-          <dl className="detail-grid">
+          <p className="profile-address">
+            <MapPin size={15} aria-hidden="true" />
+            Receiving at {value.profile.location.address}
+          </p>
+          <h3 className="profile-subheading">Food we can take</h3>
+          <ul className="category-tiles">
+            {categories.map((category) => {
+              const accepted = value.profile.accepted_categories.includes(category);
+              return (
+                <li key={category} className={accepted ? 'is-on' : 'is-off'}>
+                  <FoodTile category={category} />
+                  <span>{humanize(category)}</span>
+                  {accepted && <Check size={15} className="category-check" aria-hidden="true" />}
+                  <span className="sr-only">{accepted ? 'Accepted' : 'Not accepted'}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <h3 className="profile-subheading">Storage space right now</h3>
+          <dl className="storage-rows">
             {Object.entries(value.profile.available_capacity_kg_by_storage).map(
               ([storage, capacity]) => (
                 <div key={storage}>
-                  <dt>{humanize(storage)} available</dt>
+                  <dt>
+                    <StorageIcon storage={storage} />
+                    {humanize(storage)} available
+                  </dt>
                   <dd>{capacity} kg</dd>
                 </div>
               ),
             )}
           </dl>
-          <p>Receiving at {value.profile.location.address}</p>
-          <p className="muted">
-            {zone} · Rejected allergens: {value.profile.rejected_allergens.join(', ') || 'None'} ·
-            Required diet: {value.profile.required_dietary_tags?.join(', ') || 'None'}
+          <h3 className="profile-subheading">We can’t accept</h3>
+          <ul className="chip-row">
+            {value.profile.rejected_allergens.length ? (
+              value.profile.rejected_allergens.map((allergen) => (
+                <li key={allergen} className="pill pill--danger">
+                  {allergen}
+                </li>
+              ))
+            ) : (
+              <li className="pill">No allergen limits</li>
+            )}
+            {value.profile.required_dietary_tags?.map((tag) => (
+              <li key={tag} className="pill pill--info">
+                Must be {tag}
+              </li>
+            ))}
+          </ul>
+          <p className="profile-hours muted">
+            <Clock size={15} aria-hidden="true" />
+            Receiving {formatTime(value.profile.receiving_window.start, zone)} –{' '}
+            {formatTime(value.profile.receiving_window.end, zone)} · {zone}
           </p>
         </>
       ) : (
         <form
+          className="profile-form"
           onSubmit={(event) => void submit(event)}
           key={`${profile.version}:${JSON.stringify(baseline.capacity_versions)}`}
         >
           <fieldset>
             <legend>Accepted food categories</legend>
-            {categories.map((category) => (
-              <label className="checkbox" key={category}>
-                <input
-                  type="checkbox"
-                  name="category"
-                  value={category}
-                  defaultChecked={profile.accepted_categories.includes(category)}
-                />
-                {humanize(category)}
-              </label>
-            ))}
+            <div className="category-options">
+              {categories.map((category) => (
+                <label className="category-option" key={category}>
+                  <input
+                    type="checkbox"
+                    name="category"
+                    value={category}
+                    defaultChecked={profile.accepted_categories.includes(category)}
+                  />
+                  <FoodTile category={category} />
+                  {humanize(category)}
+                </label>
+              ))}
+            </div>
           </fieldset>
           <fieldset>
             <legend>Storage and capacity</legend>
@@ -165,7 +219,7 @@ export function ReceivingProfile({
               subtracted automatically. Values cannot fall below committed inbound weight.
             </p>
             {storageTypes.map((storage) => (
-              <div key={storage}>
+              <div className="storage-option" key={storage}>
                 <label className="checkbox">
                   <input
                     type="checkbox"
@@ -173,6 +227,7 @@ export function ReceivingProfile({
                     value={storage}
                     defaultChecked={profile.accepted_storage.includes(storage)}
                   />
+                  <StorageIcon storage={storage} />
                   Accept {storage} food
                 </label>
                 <label htmlFor={`capacity-${storage}`}>{humanize(storage)} free storage (kg)</label>

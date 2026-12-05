@@ -19,9 +19,9 @@ from foodbridge.agents.matching.ranking import (
     multi_criteria,
 )
 from foodbridge.agents.matching.routing import FakeRouting, NoRoute
-from foodbridge.db.models import Organization, User
+from foodbridge.db.models import Organization
 from foodbridge.db.session import session_factory
-from foodbridge.db.workflow import current_driver_facts, current_profile
+from foodbridge.db.workflow import current_driver_facts, current_profile, dispatchable_driver
 from foodbridge.db.workflow_models import (
     Assignment,
     Driver,
@@ -60,9 +60,7 @@ class LiveMatching:
         )
         rows = session.scalars(
             select(Driver)
-            .join(User, User.id == Driver.user_id)
-            .join(Organization, Organization.id == Driver.organization_id)
-            .where(User.active.is_(True), Organization.active.is_(True), Driver.id.not_in(occupied))
+            .where(dispatchable_driver(), Driver.id.not_in(occupied))
             .order_by(Driver.id)
             .limit(50)
         )

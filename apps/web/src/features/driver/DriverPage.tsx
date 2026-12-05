@@ -5,6 +5,10 @@ import { getPickups, pickupCommand } from '../../api/workflow';
 import type { PickupRead } from '../../api/generated/workflow';
 import { DonationTimeline } from '../../components/DonationTimeline';
 import { DriverOrigin } from './DriverOrigin';
+import { RouteMap, type MapPoint } from '../../components/RouteMap';
+import { FoodTile } from '../../components/WorkspaceIcon';
+import { CircleCheck, Clock, Info, PackageCheck, Truck } from 'lucide-react';
+import './driver.css';
 import { useWorkspace, useCommand } from '../../hooks/useWorkspace';
 import {
   WorkspaceHeader,
@@ -77,19 +81,25 @@ export function DriverPage() {
           {
             label: 'Awaiting your response',
             value: pickups.filter((p) => p.status === 'assigned').length,
+            icon: <Clock size={15} aria-hidden="true" />,
           },
           {
             label: 'Active on this page',
             value: pickups.filter((p) => ['accepted', 'collected'].includes(p.status)).length,
+            icon: <Truck size={15} aria-hidden="true" />,
           },
           {
             label: 'Delivered on this page',
             value: pickups.filter((p) => p.status === 'delivered').length,
+            icon: <PackageCheck size={15} aria-hidden="true" />,
           },
         ]}
       />
       <DriverOrigin />
-      <h2>Your assignments</h2>
+      <div className="section-heading">
+        <h2>Your assignments</h2>
+        <span className="muted">Pickup-location times</span>
+      </div>
       {view.loading && !view.data && (
         <p role="status" className="loading-status">
           Loading assignments…
@@ -101,7 +111,7 @@ export function DriverPage() {
           coordinator.
         </EmptyState>
       )}
-      <div className="card-grid">
+      <div className="run-list">
         {pickups.map((pickup) => {
           const food = pickup.donation;
           const timezone = food.pickup_location.timezone;
@@ -111,176 +121,244 @@ export function DriverPage() {
               Date.parse(food.pickup_window.end),
               Date.parse(food.safe_use_by),
             ) <= now;
+          const points: MapPoint[] = [
+            {
+              id: 'pickup',
+              kind: 'pickup',
+              label: 'Pickup',
+              latitude: food.pickup_location.latitude,
+              longitude: food.pickup_location.longitude,
+              pulse: ['assigned', 'accepted'].includes(pickup.status),
+            },
+          ];
+          if (pickup.destination)
+            points.push({
+              id: 'dropoff',
+              kind: 'dropoff',
+              label: 'Drop-off',
+              latitude: pickup.destination.latitude,
+              longitude: pickup.destination.longitude,
+              pulse: pickup.status === 'collected',
+            });
           return (
-            <article className="card" key={pickup.id}>
-              <div className="card-heading">
-                <span className="eyebrow">Pickup {pickup.id.slice(0, 8)}</span>
-                <StatusBadge status={pickup.status} />
-              </div>
-              <h3>{food.food_name}</h3>
-              {['assigned', 'accepted', 'collected', 'delivered'].includes(pickup.status) && (
-                <WorkflowProgress
-                  steps={['Accept', 'Pick up', 'Deliver']}
-                  current={pickup.status === 'assigned' ? 0 : pickup.status === 'accepted' ? 1 : 2}
-                  complete={pickup.status === 'delivered'}
-                  label={`Delivery progress for ${food.food_name}`}
-                />
-              )}
-              <p>
-                {food.quantity_kg} kg · {humanize(food.storage)} ·{' '}
-                {food.packaging_type ? humanize(food.packaging_type) : 'Packaging unspecified'}
-              </p>
-              <p className="address">
-                <strong>Pickup location</strong>
-                <br />
-                {food.pickup_location.address}
-              </p>
-              <dl className="detail-grid">
-                <div>
-                  <dt>Pickup window</dt>
-                  <dd>
-                    {formatTime(food.pickup_window.start, timezone)} –{' '}
-                    {formatTime(food.pickup_window.end, timezone)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Safe use by</dt>
-                  <dd>{formatTime(food.safe_use_by, timezone)}</dd>
-                </div>
-                <div>
-                  <dt>Allergens</dt>
-                  <dd>{food.allergens.join(', ') || 'None declared'}</dd>
-                </div>
-                <div>
-                  <dt>Time zone</dt>
-                  <dd>{timezone}</dd>
-                </div>
-              </dl>
-              <p>
-                <strong>Handling notes:</strong> {food.handling_notes || 'No additional notes.'}
-              </p>
-              {expired && ['assigned', 'accepted'].includes(pickup.status) && (
-                <Notice tone="warning">
-                  This assignment’s pickup window has elapsed. Refresh for reassignment or expiry
-                  status.
-                </Notice>
-              )}
-              {pickup.status === 'assigned' && (
-                <div className="actions">
-                  <Button
-                    disabled={action.busy || expired}
-                    onClick={() => void act(pickup, 'accept')}
-                  >
-                    Accept assignment
-                  </Button>
-                  <ConfirmAction
-                    label="Decline assignment"
-                    danger
-                    disabled={action.busy || expired}
-                    onConfirm={() => void act(pickup, 'decline')}
-                  >
-                    Another driver will be considered while the receiver’s reservation is retained
-                    where feasible.
-                  </ConfirmAction>
-                </div>
-              )}
-              {pickup.status === 'accepted' && (
-                <>
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const values = new FormData(event.currentTarget);
-                      void act(pickup, 'confirm-pickup', {
-                        observed_quantity_kg: Number(values.get('quantity')),
-                        handling_confirmed: true,
-                      });
-                    }}
-                  >
-                    <label htmlFor={`quantity-${pickup.id}`}>Observed weight (kg)</label>
-                    <input
-                      id={`quantity-${pickup.id}`}
-                      name="quantity"
-                      type="number"
-                      min="0.001"
-                      step="0.001"
-                      defaultValue={food.quantity_kg}
-                      required
-                    />
-                    <label className="checkbox">
-                      <input type="checkbox" required />I checked storage, allergens and handling
-                      instructions.
-                    </label>
-                    <p className="muted">
-                      If the weight differs, contact your coordinator before collection.
+            <article className={`run-card is-${pickup.status}`} key={pickup.id}>
+              <div className="run-body">
+                <div className="run-head">
+                  <FoodTile category={food.category} />
+                  <div>
+                    <span className="eyebrow">Pickup {pickup.id.slice(0, 8)}</span>
+                    <h3>{food.food_name}</h3>
+                    <p>
+                      {food.quantity_kg} kg · {humanize(food.storage)} ·{' '}
+                      {food.packaging_type
+                        ? humanize(food.packaging_type)
+                        : 'Packaging unspecified'}
                     </p>
-                    <div className="actions form-actions">
-                      <Button
-                        type="submit"
-                        disabled={
-                          action.busy || expired || now < Date.parse(food.pickup_window.start)
-                        }
-                      >
-                        Confirm pickup
-                      </Button>
+                  </div>
+                  <StatusBadge status={pickup.status} />
+                </div>
+                {['assigned', 'accepted', 'collected', 'delivered'].includes(pickup.status) && (
+                  <WorkflowProgress
+                    steps={['Accept', 'Pick up', 'Deliver']}
+                    current={
+                      pickup.status === 'assigned' ? 0 : pickup.status === 'accepted' ? 1 : 2
+                    }
+                    complete={pickup.status === 'delivered'}
+                    label={`Delivery progress for ${food.food_name}`}
+                  />
+                )}
+                <ol className="run-stops">
+                  <li>
+                    <span className="stop-marker" aria-hidden="true">
+                      1
+                    </span>
+                    <div>
+                      <strong>Pickup location</strong>
+                      <p className="address">{food.pickup_location.address}</p>
+                      <p className="muted">
+                        {formatTime(food.pickup_window.start, timezone)} –{' '}
+                        {formatTime(food.pickup_window.end, timezone)}
+                      </p>
                     </div>
-                  </form>
-                  <div className="actions card-actions">
+                  </li>
+                  {pickup.destination && (
+                    <li>
+                      <span className="stop-marker is-dropoff" aria-hidden="true">
+                        2
+                      </span>
+                      <div>
+                        <strong>Deliver to {pickup.recipient_name}</strong>
+                        <p className="address">{pickup.destination.address}</p>
+                        <a
+                          href={
+                            'https://www.openstreetmap.org/?mlat=' +
+                            pickup.destination.latitude +
+                            '&mlon=' +
+                            pickup.destination.longitude +
+                            '#map=16/' +
+                            pickup.destination.latitude +
+                            '/' +
+                            pickup.destination.longitude
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          View delivery location on map
+                        </a>
+                      </div>
+                    </li>
+                  )}
+                </ol>
+                <dl className="detail-grid">
+                  <div>
+                    <dt>Safe use by</dt>
+                    <dd>{formatTime(food.safe_use_by, timezone)}</dd>
+                  </div>
+                  <div>
+                    <dt>Allergens</dt>
+                    <dd>{food.allergens.join(', ') || 'None declared'}</dd>
+                  </div>
+                  <div>
+                    <dt>Time zone</dt>
+                    <dd>{timezone}</dd>
+                  </div>
+                </dl>
+                <div className="notebox">
+                  <Info size={16} aria-hidden="true" />
+                  <p>
+                    <strong>Handling notes:</strong> {food.handling_notes || 'No additional notes.'}
+                  </p>
+                </div>
+                {expired && ['assigned', 'accepted'].includes(pickup.status) && (
+                  <Notice tone="warning">
+                    This assignment’s pickup window has elapsed. Refresh for reassignment or expiry
+                    status.
+                  </Notice>
+                )}
+                {pickup.status === 'assigned' && (
+                  <div className="actions run-actions">
+                    <Button
+                      disabled={action.busy || expired}
+                      onClick={() => void act(pickup, 'accept')}
+                    >
+                      Accept assignment
+                    </Button>
                     <ConfirmAction
                       label="Decline assignment"
                       danger
                       disabled={action.busy || expired}
                       onConfirm={() => void act(pickup, 'decline')}
                     >
-                      Release this assignment for another driver before collecting food.
+                      Another driver will be considered while the receiver’s reservation is retained
+                      where feasible.
                     </ConfirmAction>
                   </div>
-                </>
-              )}
-              {pickup.status === 'collected' && (
-                <ConfirmAction
-                  label="Confirm delivery"
-                  disabled={action.busy || now >= Date.parse(food.safe_use_by)}
-                  onConfirm={() =>
-                    void act(pickup, 'confirm-delivery', { delivery_confirmed: true })
+                )}
+                {pickup.status === 'accepted' && (
+                  <>
+                    <form
+                      className="pickup-check"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const values = new FormData(event.currentTarget);
+                        void act(pickup, 'confirm-pickup', {
+                          observed_quantity_kg: Number(values.get('quantity')),
+                          handling_confirmed: true,
+                        });
+                      }}
+                    >
+                      <h4>Check before you leave</h4>
+                      <label className="checkbox confirmation">
+                        <input type="checkbox" required />I checked storage, allergens and handling
+                        instructions.
+                      </label>
+                      <label htmlFor={`quantity-${pickup.id}`}>Observed weight (kg)</label>
+                      <input
+                        id={`quantity-${pickup.id}`}
+                        name="quantity"
+                        type="number"
+                        min="0.001"
+                        step="0.001"
+                        defaultValue={food.quantity_kg}
+                        required
+                      />
+                      <p className="muted">
+                        Posted as {food.quantity_kg} kg. If the weight differs, contact your
+                        coordinator before collection.
+                      </p>
+                      <div className="actions form-actions">
+                        <Button
+                          type="submit"
+                          disabled={
+                            action.busy || expired || now < Date.parse(food.pickup_window.start)
+                          }
+                        >
+                          Confirm pickup
+                        </Button>
+                      </div>
+                    </form>
+                    <div className="actions card-actions">
+                      <ConfirmAction
+                        label="Decline assignment"
+                        danger
+                        disabled={action.busy || expired}
+                        onConfirm={() => void act(pickup, 'decline')}
+                      >
+                        Release this assignment for another driver before collecting food. The
+                        receiver keeps its reservation where feasible.
+                      </ConfirmAction>
+                    </div>
+                  </>
+                )}
+                {pickup.status === 'collected' && (
+                  <div className="actions run-actions">
+                    <ConfirmAction
+                      label="Confirm delivery"
+                      disabled={action.busy || now >= Date.parse(food.safe_use_by)}
+                      onConfirm={() =>
+                        void act(pickup, 'confirm-delivery', { delivery_confirmed: true })
+                      }
+                    >
+                      Confirm the full donation has reached the receiver and the handoff is
+                      complete.
+                    </ConfirmAction>
+                  </div>
+                )}
+                {pickup.status === 'collected' && now >= Date.parse(food.safe_use_by) && (
+                  <Notice error>
+                    The safe-use deadline has passed. Contact your coordinator for a handling
+                    exception.
+                  </Notice>
+                )}
+                {pickup.status === 'delivered' && (
+                  <p className="run-complete">
+                    <CircleCheck size={20} aria-hidden="true" />
+                    Handoff complete. Thank you for this run.
+                  </p>
+                )}
+                <div className="actions card-actions">
+                  <Button variant="ghost" onClick={() => setHistory(food.id)}>
+                    View donation history
+                  </Button>
+                </div>
+              </div>
+              <div className="run-map">
+                <RouteMap
+                  points={points}
+                  routes={
+                    pickup.destination
+                      ? [
+                          {
+                            from: 'pickup',
+                            to: 'dropoff',
+                            dashed: !['collected', 'delivered'].includes(pickup.status),
+                          },
+                        ]
+                      : []
                   }
-                >
-                  Confirm the full donation has reached the receiver and the handoff is complete.
-                </ConfirmAction>
-              )}
-              {pickup.status === 'collected' && now >= Date.parse(food.safe_use_by) && (
-                <Notice error>
-                  The safe-use deadline has passed. Contact your coordinator for a handling
-                  exception.
-                </Notice>
-              )}
-              {pickup.destination && (
-                <p className="address">
-                  <strong>Deliver to {pickup.recipient_name}</strong>
-                  <br />
-                  {pickup.destination.address}
-                  <br />
-                  <a
-                    href={
-                      'https://www.openstreetmap.org/?mlat=' +
-                      pickup.destination.latitude +
-                      '&mlon=' +
-                      pickup.destination.longitude +
-                      '#map=16/' +
-                      pickup.destination.latitude +
-                      '/' +
-                      pickup.destination.longitude
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View delivery location on map
-                  </a>
-                </p>
-              )}
-              <div className="actions card-actions">
-                <Button variant="ghost" onClick={() => setHistory(food.id)}>
-                  View donation history
-                </Button>
+                  height={300}
+                  label={`Route for ${food.food_name}: pickup${pickup.destination ? ' then drop-off' : ''}`}
+                />
               </div>
             </article>
           );

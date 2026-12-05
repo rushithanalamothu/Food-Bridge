@@ -299,7 +299,7 @@ test('email-first signup, resend, verified access gate and password recovery use
   };
   const accessible = async () => {
     await expect(page.locator('.fb-auth-card')).toBeVisible();
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(248, 250, 247)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 247, 245)');
     expect(
       (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
         .violations,

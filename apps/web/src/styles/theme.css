@@ -1,39 +1,48 @@
 /* Shared design tokens. Feature styles must use these, not redefine control colors. */
 :root {
-  --font-body: 'Avenir Next', 'Segoe UI', sans-serif;
-  --color-primary: #244f3c;
-  --color-primary-hover: #193f2e;
-  --color-primary-soft: #e7efe7;
-  --color-accent: #b65333;
-  --color-text: #294338;
-  --color-heading: #1b4030;
-  --color-muted: #53675b;
-  --color-page: #f8faf7;
+  --font-body:
+    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', sans-serif;
+  /* Brand green for fills and marks; the deeper primary keeps text and buttons at AA contrast. */
+  --color-brand: #048a5b;
+  --color-primary: #047a51;
+  --color-primary-hover: #036342;
+  --color-primary-soft: #e4f4ec;
+  --color-accent: #047a51;
+  --color-ink: #161616;
+  --color-text: #171717;
+  --color-heading: #111111;
+  --color-muted: #666660;
+  --color-page: #f7f7f5;
   --color-surface: #ffffff;
-  --color-surface-soft: #eef3ed;
-  --color-border: #d8e2d8;
-  --color-border-strong: #98ad9e;
-  --color-danger: #a3332d;
-  --color-danger-hover: #832722;
-  --color-danger-soft: #fff0ec;
-  --color-success: #285d3d;
-  --color-success-soft: #eaf4eb;
-  --color-warning: #755313;
-  --color-warning-soft: #fff5dc;
-  --color-info: #405d66;
-  --color-info-soft: #edf3f5;
+  --color-surface-soft: #f4f4f1;
+  --color-border: #e8e8e4;
+  --color-border-strong: #d2d2cc;
+  --color-danger: #c4271b;
+  --color-danger-hover: #a3221a;
+  --color-danger-soft: #fef3f2;
+  --color-success: #067647;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #b54708;
+  --color-warning-soft: #fff6e6;
+  --color-info: #175cd3;
+  --color-info-soft: #eff6ff;
+  --color-violet: #6941c6;
+  --color-violet-soft: #f4f3ff;
   --color-white: #ffffff;
-  --color-focus-ring: #244f3c30;
-  --color-art: #eaf0e3;
-  --color-art-border: #d5e0ce;
+  --color-focus-ring: #047a5133;
+  --color-art: #e6ecdf;
+  --color-art-border: #d6e0cc;
   --color-art-line: #b6c9ad;
-  --radius-control: 10px;
-  --radius-card: 16px;
-  --shadow-card: 0 3px 16px #183b2c05;
-  --shadow-button: 0 2px 3px #183b2c0c;
-  --color-leaf: #708d58;
-  --space-card: 24px;
-  --space-stat: 24px;
+  --color-leaf: #048a5b;
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px #1616160a;
+  --shadow-raised: 0 18px 40px -28px #16161666;
+  --shadow-button: none;
+  --space-card: 22px;
+  --space-stat: 18px;
 }
 
 .fb-button,
@@ -46,28 +55,34 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
   min-height: 44px;
-  padding: 10px 18px;
-  border: 1px solid var(--button-border);
-  border-radius: var(--radius-control);
+  padding: 10px 20px;
+  border: 1.5px solid var(--button-border);
+  border-radius: var(--radius-pill);
   background: var(--button-bg);
   color: var(--button-color);
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 650;
-  line-height: 1.45;
+  font-weight: 700;
+  line-height: 1.35;
   text-align: center;
   text-decoration: none;
+  white-space: nowrap;
   user-select: none;
   cursor: pointer;
   box-shadow: var(--shadow-button);
   transition:
     background 150ms ease,
     border-color 150ms ease,
-    box-shadow 150ms ease,
+    color 150ms ease,
     transform 100ms ease,
     opacity 150ms ease;
+}
+.fb-button svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
 }
 .fb-button[data-tone='danger'] {
   --button-bg: var(--color-danger);
@@ -77,60 +92,64 @@
 }
 .fb-button--secondary {
   --button-bg: var(--color-surface);
-  --button-color: var(--color-primary);
+  --button-color: var(--color-ink);
   --button-border: var(--color-border-strong);
-  --button-hover: var(--color-primary-soft);
-  --button-hover-border: var(--color-primary);
+  --button-hover: var(--color-surface-soft);
+  --button-hover-border: var(--color-ink);
 }
 .fb-button--secondary[data-tone='danger'] {
   --button-bg: var(--color-surface);
   --button-color: var(--color-danger);
-  --button-border: var(--color-danger);
+  --button-border: #f3b4ae;
   --button-hover: var(--color-danger-soft);
-  --button-hover-border: var(--color-danger-hover);
+  --button-hover-border: var(--color-danger);
 }
 .fb-button--ghost {
   --button-bg: transparent;
   --button-color: var(--color-primary);
   --button-border: transparent;
   --button-hover: var(--color-primary-soft);
-  --button-hover-border: var(--color-border);
+  --button-hover-border: transparent;
   padding: 9px 14px;
-  box-shadow: none;
-  text-decoration: none;
 }
 .fb-button--ghost[data-tone='danger'] {
   --button-bg: transparent;
   --button-color: var(--color-danger);
   --button-border: transparent;
   --button-hover: var(--color-danger-soft);
-  --button-hover-border: var(--color-danger);
+  --button-hover-border: transparent;
+}
+.fb-button--dark {
+  --button-bg: var(--color-ink);
+  --button-border: var(--color-ink);
+  --button-hover: #000;
+  --button-hover-border: #000;
+}
+.fb-button--white {
+  --button-bg: var(--color-white);
+  --button-color: var(--color-ink);
+  --button-border: var(--color-white);
+  --button-hover: #f1f1ee;
+  --button-hover-border: #f1f1ee;
 }
 .fb-button--large,
 .button {
   min-height: 50px;
-  padding: 13px 24px;
+  padding: 13px 26px;
   font-size: 1rem;
 }
 .fb-button:hover:not(:disabled),
 .button:hover {
   background: var(--button-hover);
   border-color: var(--button-hover-border);
-  box-shadow: 0 6px 16px #183b2c24;
-  transform: translateY(-1px);
-}
-.fb-button--ghost:hover:not(:disabled) {
-  box-shadow: 0 4px 12px #183b2c14;
 }
 .fb-button:active:not(:disabled),
 .button:active {
-  box-shadow: none;
   transform: translateY(1px) scale(0.99);
 }
 .fb-button:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: not-allowed;
-  box-shadow: none;
 }
 .fb-button:focus-visible,
 .button:focus-visible,
@@ -160,8 +179,6 @@ select:focus-visible {
   .button {
     transition: none;
   }
-  .fb-button:hover:not(:disabled),
-  .button:hover,
   .fb-button:active:not(:disabled),
   .button:active {
     transform: none;
@@ -172,8 +189,9 @@ select:focus-visible {
 }
 label {
   display: block;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #3d3d3a;
   margin: 18px 0 7px;
 }
 input,
@@ -181,15 +199,16 @@ textarea,
 select {
   width: 100%;
   min-width: 0;
-  min-height: 46px;
-  border: 1px solid var(--color-border-strong);
+  min-height: 48px;
+  border: 1.5px solid #dededa;
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
   line-height: 1.5;
-  padding: 11px 13px;
+  padding: 11px 14px;
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease;
@@ -200,6 +219,11 @@ textarea {
 input:hover:not(:disabled),
 textarea:hover:not(:disabled),
 select:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+}
+input:focus,
+textarea:focus,
+select:focus {
   border-color: var(--color-primary);
 }
 input[readonly],
@@ -211,11 +235,11 @@ select:disabled {
 }
 input[type='checkbox'],
 input[type='radio'] {
-  width: 18px;
-  height: 18px;
-  min-height: 18px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
   padding: 0;
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   accent-color: var(--color-primary);
   flex-shrink: 0;
   cursor: pointer;
@@ -224,11 +248,17 @@ input[type='radio'] {
 .confirmation {
   display: flex;
   align-items: flex-start;
-  gap: 11px;
-  font-weight: 400;
-  font-size: 15px;
-  margin: 22px 0;
+  gap: 12px;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  color: var(--color-text);
+  margin: 20px 0;
   cursor: pointer;
+}
+.confirmation {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-surface-soft);
 }
 select {
   cursor: pointer;
@@ -242,17 +272,15 @@ fieldset {
 }
 legend {
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 700;
   padding: 0 8px;
 }
 .notice.notice--success {
   background: var(--color-success-soft);
-  border-color: var(--color-success);
   color: var(--color-success);
 }
 .notice.notice--warning {
   background: var(--color-warning-soft);
-  border-color: var(--color-warning);
   color: var(--color-warning);
 }
 .notice .fb-button {
@@ -269,9 +297,9 @@ legend {
 .workflow-progress {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 30px;
+  gap: 10px 26px;
   list-style: none;
-  margin: 24px 0;
+  margin: 18px 0 24px;
   padding: 0;
 }
 .workflow-progress li {
@@ -279,31 +307,34 @@ legend {
   align-items: center;
   gap: 9px;
   color: var(--color-muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 .progress-marker {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--color-border-strong);
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--color-border-strong);
   border-radius: 50%;
   font-size: 0.75rem;
+  font-weight: 700;
   flex-shrink: 0;
+  background: var(--color-surface);
 }
 .workflow-progress .is-current {
-  color: var(--color-primary);
-  font-weight: 650;
+  color: var(--color-ink);
+  font-weight: 700;
 }
 .is-current .progress-marker {
   color: var(--color-white);
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
 }
 .is-complete .progress-marker {
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary-soft);
-  color: var(--color-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-white);
 }
 .sr-only {
   position: absolute;
@@ -326,7 +357,7 @@ h3 {
   border: 1px solid var(--color-border);
 }
 .confirmation-title {
-  font-weight: 650;
+  font-weight: 700;
   color: var(--color-heading);
   margin-top: 0;
 }
@@ -338,12 +369,12 @@ h3 {
 select:not([multiple]) {
   appearance: none;
   padding-right: 42px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23244f3c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23161616' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
 }
 ::placeholder {
-  color: var(--color-muted);
+  color: #9a9a94;
   opacity: 1;
 }
 .account-identity {
@@ -358,13 +389,13 @@ select:not([multiple]) {
 .account-identity strong {
   display: block;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 @media (max-width: 600px) {
   :root {
-    --space-card: 20px;
-    --space-stat: 12px;
+    --space-card: 18px;
+    --space-stat: 14px;
   }
   .actions > .fb-button {
     flex: 1 1 auto;

@@ -124,13 +124,24 @@ export function EmptyState({ title, children }: { title: string; children: React
     </div>
   );
 }
-export function Stats({ items }: { items: { label: string; value: ReactNode }[] }) {
+export type StatItem = {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  icon?: ReactNode;
+  tone?: 'warning' | 'danger';
+};
+export function Stats({ items }: { items: StatItem[] }) {
   return (
     <div className="stats-grid">
       {items.map((item) => (
-        <div className="stat" key={item.label}>
-          <span>{item.label}</span>
+        <div className={item.tone ? `stat is-${item.tone}` : 'stat'} key={item.label}>
+          <span>
+            {item.icon}
+            {item.label}
+          </span>
           <strong>{item.value}</strong>
+          {item.hint && <small>{item.hint}</small>}
         </div>
       ))}
     </div>

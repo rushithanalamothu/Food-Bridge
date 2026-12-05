@@ -6,9 +6,9 @@ from uuid import uuid4
 from sqlalchemy import select
 
 from foodbridge.agents.intake.service import utcnow
-from foodbridge.db.models import Organization, User
+from foodbridge.db.models import Organization
 from foodbridge.db.session import session_factory
-from foodbridge.db.workflow import current_driver_facts, current_profile
+from foodbridge.db.workflow import current_driver_facts, current_profile, dispatchable_driver
 from foodbridge.db.workflow_models import Assignment, Driver, RecipientState
 from foodbridge.domain.contracts import MatchRecommendation
 from foodbridge.domain.intake import EligibilityBatch, EligibilityCandidate, RouteFacts
@@ -27,11 +27,7 @@ class DemoMatching:
             drivers = list(
                 session.scalars(
                     select(Driver)
-                    .join(User, User.id == Driver.user_id)
-                    .join(Organization, Organization.id == Driver.organization_id)
-                    .where(
-                        User.active.is_(True), Organization.active.is_(True), Driver.id.not_in(busy)
-                    )
+                    .where(dispatchable_driver(), Driver.id.not_in(busy))
                     .order_by(Driver.id)
                 )
             )
