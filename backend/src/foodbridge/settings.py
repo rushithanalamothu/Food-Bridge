@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     metrics_token: SecretStr | None = Field(default=None, repr=False, exclude=True)
     enable_intake_metrics: bool = False
     routing_base_url: str | None = None
+    # Where donation photo bytes are kept. Add an object-store backend for production.
+    photo_storage: Literal["postgres"] = "postgres"
     matching_algorithm: Literal["distance_only", "multi_criteria"] = "multi_criteria"
     ai_provider: Literal["auto", "rules", "openai", "gemini", "anthropic", "openai_compatible"] = (
         Field(

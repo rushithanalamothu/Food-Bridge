@@ -79,6 +79,7 @@ from foodbridge.integrations.workflow import DependencyUnavailable, Unconfigured
 from foodbridge.settings import Settings
 
 NOW = datetime(2026, 10, 30, 22, tzinfo=UTC)
+SYNTHETIC_PHOTO = bytes.fromhex("89504e470d0a1a0a") + b"synthetic-photo"
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
@@ -273,10 +274,15 @@ def submit(env, quantity=10):
         ),
         uuid4(),
     )
+    photo = env.intake.add_photo(env.donor, draft.id, SYNTHETIC_PHOTO, "image/png")
     return env.intake.submit(
         env.donor,
         DonationSubmit(
-            draft_id=draft.id, expected_draft_version=draft.version, confirmed=True, donation=value
+            draft_id=draft.id,
+            expected_draft_version=draft.version,
+            confirmed=True,
+            donation=value,
+            photo_ids=[photo.id],
         ),
         uuid4(),
         uuid4(),

@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -96,6 +97,38 @@ class Donation(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     matching_round: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class DonationPhoto(Base):
+    """Photo metadata. Bytes live in the configured PhotoStore under ``storage_key``."""
+
+    __tablename__ = "donation_photos"
+    __table_args__ = (
+        UniqueConstraint("draft_id", "sha256", name="uq_donation_photos_draft_sha256"),
+        CheckConstraint("size_bytes > 0", name="size_positive"),
+        CheckConstraint(
+            "content_type IN ('image/jpeg','image/png','image/webp')", name="photo_type"
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(PGUUID, primary_key=True, default=uuid4)
+    draft_id: Mapped[UUID] = mapped_column(ForeignKey("donation_drafts.id"), index=True)
+    donation_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("donations.id"), nullable=True, index=True
+    )
+    donor_organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), index=True)
+    storage_key: Mapped[str] = mapped_column(String(200), unique=True)
+    content_type: Mapped[str] = mapped_column(String(30))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PhotoBlob(Base):
+    """Bytes for the PostgreSQL PhotoStore. An object-store backend leaves this table unused."""
+
+    __tablename__ = "photo_blobs"
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class StatusHistory(Base):

@@ -7,6 +7,9 @@ from uuid import uuid4
 
 import httpx
 
+# Synthetic PNG bytes; the API checks the image signature, not the client's Content-Type.
+PHOTO = bytes.fromhex("89504e470d0a1a0a") + b"synthetic-smoke-photo"
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -39,7 +42,14 @@ def main() -> None:
         draft = draft.json()
         assert draft["extraction"]["fields"]["quantity_kg"] == 10
         assert draft["extraction"]["fields"]["safe_use_by"] is None
+        photo = client.post(
+            f"/donation-drafts/{draft['id']}/photos",
+            content=PHOTO,
+            headers={"Content-Type": "image/png"},
+        )
+        photo.raise_for_status()
         body = {
+            "photo_ids": [photo.json()["id"]],
             "draft_id": draft["id"],
             "expected_draft_version": 1,
             "confirmed": True,

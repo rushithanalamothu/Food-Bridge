@@ -9,6 +9,8 @@ from uuid import uuid4
 
 import httpx
 
+PHOTO = bytes.fromhex("89504e470d0a1a0a") + b"synthetic-smoke-photo"
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -39,8 +41,15 @@ def main() -> None:
                 raise SystemExit(
                     "Use FOODBRIDGE_AI_PROVIDER=rules and restart before benchmarking."
                 )
+            photo = client.post(
+                f"/donation-drafts/{draft['id']}/photos",
+                content=PHOTO,
+                headers={"Content-Type": "image/png"},
+            )
+            photo.raise_for_status()
             now = datetime.now(UTC)
             command = {
+                "photo_ids": [photo.json()["id"]],
                 "draft_id": draft["id"],
                 "expected_draft_version": 1,
                 "confirmed": True,

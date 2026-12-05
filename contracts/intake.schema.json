@@ -335,6 +335,15 @@
           "minimum": 1,
           "title": "Expected Draft Version",
           "type": "integer"
+        },
+        "photo_ids": {
+          "description": "Exactly the draft's current photos; between the policy minimum and maximum.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Photo Ids",
+          "type": "array"
         }
       },
       "required": [
@@ -449,6 +458,13 @@
           "format": "uuid",
           "title": "Id",
           "type": "string"
+        },
+        "photos": {
+          "items": {
+            "$ref": "#/$defs/PhotoRead"
+          },
+          "title": "Photos",
+          "type": "array"
         },
         "pickup_location": {
           "$ref": "#/$defs/Location"
@@ -882,6 +898,13 @@
           "title": "Handoff",
           "type": "string"
         },
+        "photos": {
+          "items": {
+            "$ref": "#/$defs/PhotoRead"
+          },
+          "title": "Photos",
+          "type": "array"
+        },
         "urgency": {
           "$ref": "#/$defs/UrgencyAssessment"
         }
@@ -970,6 +993,27 @@
           "title": "Max Description Length",
           "type": "integer"
         },
+        "max_photo_bytes": {
+          "default": 5000000,
+          "maximum": 15000000,
+          "minimum": 10000,
+          "title": "Max Photo Bytes",
+          "type": "integer"
+        },
+        "max_photos": {
+          "default": 6,
+          "maximum": 12,
+          "minimum": 1,
+          "title": "Max Photos",
+          "type": "integer"
+        },
+        "min_photos": {
+          "default": 1,
+          "maximum": 12,
+          "minimum": 1,
+          "title": "Min Photos",
+          "type": "integer"
+        },
         "required_fields": {
           "items": {
             "enum": [
@@ -1046,6 +1090,44 @@
         "longitude"
       ],
       "title": "Location",
+      "type": "object"
+    },
+    "PhotoRead": {
+      "additionalProperties": false,
+      "description": "Metadata for a donor-uploaded food photo; bytes are served by the photo endpoint.",
+      "properties": {
+        "content_type": {
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ],
+          "title": "Content Type",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "size_bytes": {
+          "exclusiveMinimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "content_type",
+        "size_bytes",
+        "created_at"
+      ],
+      "title": "PhotoRead",
       "type": "object"
     },
     "PickupWindow": {
@@ -1475,6 +1557,9 @@
     "identity": {
       "$ref": "#/$defs/DonorIdentity"
     },
+    "photo": {
+      "$ref": "#/$defs/PhotoRead"
+    },
     "policy": {
       "$ref": "#/$defs/IntakePolicy"
     },
@@ -1494,7 +1579,8 @@
     "eligibility_result",
     "evaluation",
     "handoff",
-    "policy"
+    "policy",
+    "photo"
   ],
   "title": "IntakeContracts",
   "type": "object"

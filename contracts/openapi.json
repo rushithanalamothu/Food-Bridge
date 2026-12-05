@@ -1306,6 +1306,15 @@
             "minimum": 1.0,
             "title": "Expected Draft Version",
             "type": "integer"
+          },
+          "photo_ids": {
+            "description": "Exactly the draft's current photos; between the policy minimum and maximum.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Photo Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -1453,6 +1462,13 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoRead"
+            },
+            "title": "Photos",
+            "type": "array"
           },
           "pickup_location": {
             "$ref": "#/components/schemas/Location"
@@ -2068,6 +2084,13 @@
             "title": "Handoff",
             "type": "string"
           },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoRead"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
           "urgency": {
             "$ref": "#/components/schemas/UrgencyAssessment"
           }
@@ -2122,6 +2145,27 @@
             "maximum": 4000.0,
             "minimum": 1.0,
             "title": "Max Description Length",
+            "type": "integer"
+          },
+          "max_photo_bytes": {
+            "default": 5000000,
+            "maximum": 15000000.0,
+            "minimum": 10000.0,
+            "title": "Max Photo Bytes",
+            "type": "integer"
+          },
+          "max_photos": {
+            "default": 6,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Max Photos",
+            "type": "integer"
+          },
+          "min_photos": {
+            "default": 1,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Min Photos",
             "type": "integer"
           },
           "required_fields": {
@@ -2912,6 +2956,44 @@
           "items"
         ],
         "title": "OrganizationChoiceList",
+        "type": "object"
+      },
+      "PhotoRead": {
+        "additionalProperties": false,
+        "description": "Metadata for a donor-uploaded food photo; bytes are served by the photo endpoint.",
+        "properties": {
+          "content_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "exclusiveMinimum": 0.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "content_type",
+          "size_bytes",
+          "created_at"
+        ],
+        "title": "PhotoRead",
         "type": "object"
       },
       "PickupConfirmation": {
@@ -4975,6 +5057,175 @@
           }
         ],
         "summary": "Get Draft",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v1/donation-drafts/{identifier}/photos": {
+      "post": {
+        "operationId": "upload_photo_api_v1_donation_drafts__identifier__photos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identifier",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "The raw image bytes. The type is detected from the bytes.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Photo",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v1/donation-drafts/{identifier}/photos/{photo_id}": {
+      "delete": {
+        "operationId": "delete_photo_api_v1_donation_drafts__identifier__photos__photo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identifier",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Photo",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v1/donation-photos/{identifier}": {
+      "get": {
+        "operationId": "get_photo_api_v1_donation_photos__identifier__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identifier",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {},
+              "image/png": {},
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Photo",
         "tags": [
           "intake"
         ]

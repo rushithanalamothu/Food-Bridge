@@ -25,7 +25,10 @@ See the [implemented workflow runbook](../features/workflow.md) for exact reques
 | GET `/me` | Donor | Active donor identity/membership and pickup site | Implemented donor membership; gateway login pending |
 | POST `/donation-drafts` | Donor | 201 completed `DraftRead`; bounded extraction before review | Implemented |
 | GET `/donation-drafts/{id}` | Owner donor | Proposed fields, uncertainties, provenance and status | Implemented |
-| POST `/donations` | Donor | `DonationSubmit` with draft/version + confirmed fields; 202 `IntakeDonationRead` | Implemented |
+| POST `/donation-drafts/{id}/photos` | Owner donor | Raw JPEG/PNG/WebP body (type detected from bytes); 201 `PhotoRead`; open drafts only | Implemented |
+| DELETE `/donation-drafts/{id}/photos/{photo_id}` | Owner donor | Remove a photo from an open draft; 204 | Implemented |
+| GET `/donation-photos/{id}` | Owner donor | Photo bytes, `nosniff`, private cache | Implemented |
+| POST `/donations` | Donor | `DonationSubmit` with draft/version + confirmed fields + `photo_ids` (at least one); 202 `IntakeDonationRead` | Implemented |
 | GET `/donations` | Authenticated | Scoped cursor list; donor role implemented | Implemented for donors |
 | GET `/donations/{id}` | Resource member | Donor snapshot, version and urgency | Implemented for donors |
 | POST `/donations/{id}/confirm-details` | Owner donor | Correct `needs_review` listing; versioned, 202 | Planned, Mokshith |

@@ -1,18 +1,21 @@
 """Persisted intake application service; owns transactions and version/idempotency guards."""
 
 import base64
+import hashlib
 import json
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from time import perf_counter
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 
 from foodbridge.agents.intake.config import load_policy
 from foodbridge.agents.intake.policy import evaluate, urgency, validate_confirmation
 from foodbridge.db.models import (
     Donation,
     DonationDraft,
+    DonationPhoto,
     IntakeEvaluation,
     OutboxEvent,
     StatusHistory,
@@ -34,7 +37,9 @@ from foodbridge.domain.intake import (
     ExtractionResult,
     IntakeDonationRead,
     IntakeHandoff,
+    PhotoRead,
 )
+from foodbridge.integrations.photo_storage import PhotoStore, PostgresPhotoStore
 from foodbridge.observability import decisions, record, timed
 
 
@@ -42,7 +47,22 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-def donation_view(row: Donation, now: datetime) -> IntakeDonationRead:
+def photo_view(row: DonationPhoto) -> PhotoRead:
+    return PhotoRead(
+        id=row.id,
+        content_type=row.content_type,
+        size_bytes=row.size_bytes,
+        created_at=row.created_at,
+    )
+
+
+def _ordered(rows: Iterable[DonationPhoto]) -> list[DonationPhoto]:
+    return sorted(rows, key=lambda row: (row.created_at, str(row.id)))
+
+
+def donation_view(
+    row: Donation, now: datetime, photos: Iterable[DonationPhoto] = ()
+) -> IntakeDonationRead:
     value = DonationRead(
         **row.confirmed_data,
         id=row.id,
@@ -51,11 +71,16 @@ def donation_view(row: Donation, now: datetime) -> IntakeDonationRead:
         version=row.version,
         created_at=row.created_at,
     )
-    return IntakeDonationRead(donation=value, urgency=urgency(value, now, load_policy()))
+    return IntakeDonationRead(
+        donation=value,
+        urgency=urgency(value, now, load_policy()),
+        photos=[photo_view(photo) for photo in _ordered(photos)],
+    )
 
 
 def _draft_view(session, row: DonationDraft) -> DraftRead:
     donation_id = session.scalar(select(Donation.id).where(Donation.draft_id == row.id))
+    photos = session.scalars(select(DonationPhoto).where(DonationPhoto.draft_id == row.id))
     return DraftRead(
         id=row.id,
         donor_organization_id=row.donor_organization_id,
@@ -66,15 +91,117 @@ def _draft_view(session, row: DonationDraft) -> DraftRead:
         version=row.version,
         created_at=row.created_at,
         donation_id=donation_id,
+        photos=[photo_view(photo) for photo in _ordered(photos)],
     )
 
 
+def _photos_by_donation(session, donation_ids: list[UUID]) -> dict[UUID, list[DonationPhoto]]:
+    grouped: dict[UUID, list[DonationPhoto]] = {identifier: [] for identifier in donation_ids}
+    if donation_ids:
+        for photo in session.scalars(
+            select(DonationPhoto).where(DonationPhoto.donation_id.in_(donation_ids))
+        ):
+            grouped[photo.donation_id].append(photo)
+    return grouped
+
+
 class IntakeService:
-    def __init__(self, database_url: str, clock=utcnow, *, allow_synthetic: bool = False):
+    def __init__(
+        self,
+        database_url: str,
+        clock=utcnow,
+        *,
+        allow_synthetic: bool = False,
+        photos: PhotoStore | None = None,
+    ):
         self.sessions = session_factory(database_url)
         self.clock = clock
         self.allow_synthetic = allow_synthetic
         self.policy = load_policy()
+        self.photos = photos or PostgresPhotoStore()
+
+    def _open_draft(self, session, actor: DonorIdentity, draft_id: UUID) -> DonationDraft:
+        """Lock the donor's draft; photos change only before the donor confirms it."""
+        draft = session.scalar(
+            select(DonationDraft)
+            .where(
+                DonationDraft.id == draft_id,
+                DonationDraft.donor_organization_id == actor.organization_id,
+            )
+            .with_for_update()
+        )
+        if draft is None:
+            raise AppError("not_found", "Draft not found.", 404)
+        if draft.status != "review_required":
+            raise AppError("draft_closed", "This donation was already posted.", 409)
+        return draft
+
+    def add_photo(
+        self, actor: DonorIdentity, draft_id: UUID, data: bytes, content_type: str
+    ) -> PhotoRead:
+        """Attach a photo to an open draft. Re-uploading the same bytes returns the same photo."""
+        now = self.clock()
+        digest = hashlib.sha256(data).hexdigest()
+        with self.sessions.begin() as session:
+            draft = self._open_draft(session, actor, draft_id)
+            existing = session.scalar(
+                select(DonationPhoto).where(
+                    DonationPhoto.draft_id == draft.id, DonationPhoto.sha256 == digest
+                )
+            )
+            if existing:
+                return photo_view(existing)
+            count = session.scalar(select(func.count()).where(DonationPhoto.draft_id == draft.id))
+            if count >= self.policy.max_photos:
+                raise AppError(
+                    "too_many_photos",
+                    f"Add at most {self.policy.max_photos} photos. Remove one first.",
+                    422,
+                )
+            identifier = uuid4()
+            key = f"donation-photos/{actor.organization_id}/{identifier}"
+            self.photos.save(session, key, data, content_type)
+            row = DonationPhoto(
+                id=identifier,
+                draft_id=draft.id,
+                donor_organization_id=actor.organization_id,
+                storage_key=key,
+                content_type=content_type,
+                size_bytes=len(data),
+                sha256=digest,
+                created_at=now,
+            )
+            session.add(row)
+            session.flush()
+            return photo_view(row)
+
+    def remove_photo(self, actor: DonorIdentity, draft_id: UUID, photo_id: UUID) -> None:
+        with self.sessions.begin() as session:
+            draft = self._open_draft(session, actor, draft_id)
+            row = session.scalar(
+                select(DonationPhoto).where(
+                    DonationPhoto.id == photo_id, DonationPhoto.draft_id == draft.id
+                )
+            )
+            if row is None:
+                raise AppError("not_found", "Photo not found.", 404)
+            key = row.storage_key
+            session.delete(row)
+            session.flush()
+            self.photos.delete(session, key)
+
+    def load_photo(self, actor: DonorIdentity, photo_id: UUID) -> tuple[str, bytes]:
+        with self.sessions() as session:
+            row = session.scalar(
+                select(DonationPhoto).where(
+                    DonationPhoto.id == photo_id,
+                    DonationPhoto.donor_organization_id == actor.organization_id,
+                )
+            )
+            data = self.photos.load(session, row.storage_key) if row else None
+            if row is None or data is None:
+                raise AppError("not_found", "Photo not found.", 404)
+            return row.content_type, data
 
     def create_draft(
         self, actor: DonorIdentity, request: DraftCreate, extraction: ExtractionResult, key: UUID
@@ -172,6 +299,31 @@ class IntakeService:
                     }.get(str(exc), "Check the confirmed donation details."),
                     422,
                 ) from exc
+            photos = list(
+                session.scalars(
+                    select(DonationPhoto)
+                    .where(DonationPhoto.draft_id == draft.id)
+                    .with_for_update()
+                )
+            )
+            if len(request.photo_ids) < self.policy.min_photos:
+                raise AppError(
+                    "photo_required",
+                    "Add at least one photo of the food before posting."
+                    if self.policy.min_photos == 1
+                    else f"Add at least {self.policy.min_photos} photos of the food.",
+                    422,
+                )
+            if len(request.photo_ids) > self.policy.max_photos:
+                raise AppError(
+                    "too_many_photos", f"Add at most {self.policy.max_photos} photos.", 422
+                )
+            if len(set(request.photo_ids)) != len(request.photo_ids) or set(request.photo_ids) != {
+                photo.id for photo in photos
+            }:
+                raise AppError(
+                    "photos_changed", "Your photos changed. Check them and confirm again.", 409
+                )
             value = request.donation
             row = Donation(
                 id=uuid4(),
@@ -189,6 +341,8 @@ class IntakeService:
             )
             session.add(row)
             session.flush()
+            for photo in photos:
+                photo.donation_id = row.id
             draft.status, draft.version = "confirmed", draft.version + 1
             session.add(
                 StatusHistory(
@@ -215,7 +369,7 @@ class IntakeService:
                 {"organization_id": str(actor.organization_id), "role": "donor"},
                 {"organization_id": str(actor.organization_id), "role": "operator"},
             ]
-            view = donation_view(row, now)
+            view = donation_view(row, now, photos)
             _remember(
                 session, actor.user_id, "donations", key, digest, view.model_dump(mode="json"), now
             )
@@ -239,7 +393,8 @@ class IntakeService:
             )
             if row is None:
                 raise AppError("not_found", "Donation not found.", 404)
-            return donation_view(row, self.clock())
+            photos = _photos_by_donation(session, [row.id])[row.id]
+            return donation_view(row, self.clock(), photos)
 
     def list_donations(self, actor: DonorIdentity, limit: int, cursor: str | None):
         with self.sessions() as session:
@@ -271,8 +426,10 @@ class IntakeService:
                 next_cursor = base64.urlsafe_b64encode(
                     json.dumps([last.created_at.isoformat(), str(last.id)]).encode()
                 ).decode()
+            rows = rows[:limit]
+            photos = _photos_by_donation(session, [row.id for row in rows])
             return {
-                "items": [donation_view(row, self.clock()) for row in rows[:limit]],
+                "items": [donation_view(row, self.clock(), photos[row.id]) for row in rows],
                 "next_cursor": next_cursor,
             }
 

@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import httpx
 from scripts.seed_matching_demo import DRIVER_ORIGIN, RECIPIENTS, recipient_id
-from scripts.smoke_workflow import wait_for
+from scripts.smoke_workflow import PHOTO, wait_for
 from sqlalchemy import select
 
 from foodbridge.db.models import Donation, IntakeEvaluation
@@ -42,6 +42,15 @@ def run(
             response = client.request(method, api_url + path, headers=headers, json=body)
             response.raise_for_status()
             return response.json()
+
+        def attach_photo(draft_id):
+            response = client.post(
+                api_url + f"/donation-drafts/{draft_id}/photos",
+                content=PHOTO,
+                headers={"X-FoodBridge-Role": "donor", "Content-Type": "image/png"},
+            )
+            response.raise_for_status()
+            return response.json()["id"]
 
         wait_for(lambda: client.get(api_url + "/health/ready").status_code, lambda v: v == 200)
         location = request("GET", "/me")["pickup_location"]
@@ -92,6 +101,7 @@ def run(
             "POST",
             "/donations",
             body={
+                "photo_ids": [attach_photo(draft["id"])],
                 "draft_id": draft["id"],
                 "expected_draft_version": draft["version"],
                 "confirmed": True,

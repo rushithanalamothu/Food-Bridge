@@ -46,15 +46,27 @@ def idempotency(session, actor_id: UUID, action: str, key: UUID, body: dict):
     identity = f"{actor_id}:{action}:{key}"
     lock = int.from_bytes(hashlib.sha256(identity.encode()).digest()[:8], "big", signed=True)
     session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock})
-    digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+    def hashed(value: dict) -> str:
+        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+    digest = hashed(body)
     record = session.get(IdempotencyRecord, (actor_id, action, key))
-    legacy_digest = None
-    if action == "donations" and body.get("donation", {}).get("packaging_type") is None:
-        # Receipts created before optional packaging existed used the earlier canonical DTO.
-        legacy_body = {**body, "donation": dict(body["donation"])}
-        legacy_body["donation"].pop("packaging_type", None)
-        legacy_digest = hashlib.sha256(json.dumps(legacy_body, sort_keys=True).encode()).hexdigest()
-    if record and record.request_hash not in {digest, legacy_digest}:
+    accepted = {digest}
+    if action == "donations":
+        # Receipts created before optional packaging or photos used earlier canonical DTOs.
+        drop_packaging = body.get("donation", {}).get("packaging_type") is None
+        drop_photos = body.get("photo_ids") == []
+        for packaging, photos in ((True, False), (False, True), (True, True)):
+            if (packaging and not drop_packaging) or (photos and not drop_photos):
+                continue
+            legacy_body = {**body, "donation": dict(body["donation"])}
+            if packaging:
+                legacy_body["donation"].pop("packaging_type", None)
+            if photos:
+                legacy_body.pop("photo_ids", None)
+            accepted.add(hashed(legacy_body))
+    if record and record.request_hash not in accepted:
         raise AppError(
             "idempotency_key_reused", "This request key was used for different details.", 409
         )
