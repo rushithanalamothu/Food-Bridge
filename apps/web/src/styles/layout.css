@@ -153,14 +153,17 @@
 .workspace-nav a:active {
   transform: scale(0.98);
 }
-.workspace-nav a:hover:not(.active) {
-  color: var(--color-ink);
-  background: #e9e9e5;
-}
-/* Black means "the page you are on" and nothing else; hover and keyboard focus never borrow it. */
+/* Black marks the page you are on and, on pointer devices, the tab under the cursor. Touch
+   screens skip the hover rule so a tapped tab does not stay black after navigation. */
 .workspace-nav a.active {
   color: var(--color-white);
   background: var(--color-ink);
+}
+@media (hover: hover) {
+  .workspace-nav a:hover {
+    color: var(--color-white);
+    background: var(--color-ink);
+  }
 }
 /* The nav clips overflow at its 4px padding, so the ring sits flush instead of the global 4px offset. */
 .workspace-nav a:focus-visible {
