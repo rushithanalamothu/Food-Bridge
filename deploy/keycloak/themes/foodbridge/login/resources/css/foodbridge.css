@@ -1,4 +1,28 @@
 /* Keycloak layout adapter. Palette and controls come from the mounted app theme. */
+
+/* The app bundles Plus Jakarta Sans from npm; the sign-in pages carry the same files (SIL OFL,
+   see fonts/OFL.txt) so both use the family the shared theme names. */
+@font-face {
+  font-family: 'Plus Jakarta Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('../fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('../fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 :root {
   color-scheme: light;
 }
@@ -31,26 +55,36 @@ body.fb-auth-body {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
+/* Wordmark: the app's green hand-and-heart mark followed by a lowercase name. */
 #kc-header-wrapper {
+  display: flex;
+  align-items: center;
   padding: 0;
-  color: var(--color-heading);
+  color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 29px;
-  font-weight: 750;
-  letter-spacing: -1.5px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
   text-transform: none;
-  line-height: 1.6;
+  line-height: 1;
 }
+#kc-header-wrapper::before {
+  content: '';
+  width: 34px;
+  height: 34px;
+  margin-right: 10px;
+  flex-shrink: 0;
+  border-radius: 30%;
+  background: var(--color-brand)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 14h2a2 2 0 0 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16'/%3E%3Cpath d='m14.45 13.39 5.05-4.694C20.196 8 21 6.85 21 5.75a2.75 2.75 0 0 0-4.797-1.837.276.276 0 0 1-.406 0A2.75 2.75 0 0 0 11 5.75c0 1.2.802 2.248 1.5 2.946L16 11.95'/%3E%3Cpath d='m2 15 6 6'/%3E%3Cpath d='m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a1 1 0 0 0-2.75-2.91'/%3E%3C/svg%3E")
+    center / 58% no-repeat;
+}
+/* The realm display name carries its own accent span and dot; the mark replaces both. */
 #kc-header-wrapper span {
-  color: var(--color-accent);
+  color: inherit;
 }
 #kc-header-wrapper sup {
-  color: var(--color-leaf);
-  font-size: 14px;
-  margin-left: 6px;
-  position: static;
-  vertical-align: top;
-  line-height: 1.6;
+  display: none;
 }
 .fb-auth-body a.fb-auth-brand-link {
   color: inherit;
@@ -74,73 +108,74 @@ body.fb-auth-body {
   gap: clamp(28px, 4vw, 60px);
   align-items: center;
 }
+/* Split hero: the illustration on a soft green panel, the promise and the three roles below. */
 .fb-auth-showcase {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 28px 32px 24px;
-  border: 1px solid var(--color-art-border);
-  border-radius: 24px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: min(620px, calc(100dvh - 120px));
+  padding: 28px 32px;
+  border-radius: 28px;
+  /* Matches the illustration's own backdrop so the image has no visible edge. */
   background: #e8eadc;
+  overflow: hidden;
 }
 .fb-showcase-eyebrow {
+  align-self: flex-start;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: #ffffffc0;
+  color: var(--color-primary);
   font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 1.8px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-muted);
 }
 .fb-auth-hero-img {
   display: block;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
   height: auto;
-  max-height: clamp(220px, 39dvh, 360px);
-  margin: 10px 0 8px;
+  max-height: clamp(220px, 42dvh, 380px);
+  margin: 0 auto;
   object-fit: contain;
 }
 .fb-showcase-title {
-  margin: 0 0 18px;
+  margin: 0;
   font-family: var(--font-body);
-  font-size: clamp(1.375rem, 2.2vw, 1.875rem);
-  font-weight: 600;
+  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
+  font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.18;
-  color: var(--color-heading);
+  line-height: 1.12;
+  color: #1f3a2b;
 }
 .fb-showcase-title em {
-  color: var(--color-accent);
-  font-style: italic;
-  font-weight: 500;
+  color: var(--color-primary);
+  font-style: normal;
 }
-.fb-showcase-journey {
+.fb-showcase-roles {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  width: 100%;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-art-border);
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  font-weight: 500;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
 }
-.fb-showcase-journey i {
-  display: block;
-  width: 24px;
-  height: 1px;
-  background: var(--color-art-line);
+.fb-showcase-roles span {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: #ffffffc0;
+  color: #2c4a39;
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 .fb-auth-card {
   align-self: center;
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 28px 30px;
+  padding: 32px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border-radius: 24px;
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
@@ -152,8 +187,8 @@ body.fb-auth-body {
 #kc-page-title {
   margin: 0;
   text-align: left;
-  font: 650 1.75rem/1.2 var(--font-body);
-  letter-spacing: -0.8px;
+  font: 800 1.875rem/1.15 var(--font-body);
+  letter-spacing: -0.03em;
 }
 .fb-auth-field {
   margin-bottom: 16px;
@@ -166,8 +201,8 @@ body.fb-auth-body {
 }
 .fb-auth-input {
   width: 100%;
-  min-height: 44px;
-  padding: 9px 12px;
+  min-height: 48px;
+  padding: 10px 14px;
 }
 .fb-auth-input[aria-invalid='true'] {
   border-color: var(--color-danger);
@@ -189,7 +224,7 @@ body.fb-auth-body {
 }
 .fb-password-group .fb-password-toggle {
   min-width: 48px;
-  min-height: 46px;
+  min-height: 48px;
   padding: 10px;
   border-left: 0;
   border-color: var(--color-border-strong);

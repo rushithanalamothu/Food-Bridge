@@ -2481,6 +2481,13 @@
             "title": "Active Organizations",
             "type": "integer"
           },
+          "delivered_by_week": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyDelivery"
+            },
+            "title": "Delivered By Week",
+            "type": "array"
+          },
           "delivered_kg": {
             "minimum": 0.0,
             "title": "Delivered Kg",
@@ -4163,6 +4170,34 @@
           "expected_version"
         ],
         "title": "VersionCommand",
+        "type": "object"
+      },
+      "WeeklyDelivery": {
+        "additionalProperties": false,
+        "description": "Delivered food for one UTC week starting on Monday.",
+        "properties": {
+          "delivered_count": {
+            "minimum": 0.0,
+            "title": "Delivered Count",
+            "type": "integer"
+          },
+          "delivered_kg": {
+            "minimum": 0.0,
+            "title": "Delivered Kg",
+            "type": "number"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "delivered_kg",
+          "delivered_count"
+        ],
+        "title": "WeeklyDelivery",
         "type": "object"
       }
     },

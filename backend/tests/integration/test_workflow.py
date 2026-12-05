@@ -2,7 +2,7 @@
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from threading import Barrier
 from types import SimpleNamespace
@@ -26,6 +26,7 @@ from foodbridge.agents.reservation.notifications import SandboxNotifications, de
 from foodbridge.agents.reservation.service import ReservationService
 from foodbridge.api.main import create_app
 from foodbridge.api.stream import StreamService, publish_stream
+from foodbridge.applications.admin import DashboardService
 from foodbridge.auth.identity import current_donor
 from foodbridge.auth.workflow import current_actor
 from foodbridge.db.base import Base
@@ -726,6 +727,15 @@ def test_full_reservation_pickup_delivery_and_impact_exactly_once(env):
     consume_all(env)
     assert deliver_pending(env.url, SandboxNotifications(), clock=lambda: env.clock.now) > 0
     assert deliver_pending(env.url, SandboxNotifications(), clock=lambda: env.clock.now) == 0
+    # The donor organization's operator sees the delivery in the current, partial UTC week.
+    with env.sessions() as session:
+        subject = session.get(User, env.actors["operator"].user_id).oidc_subject
+    dashboard = DashboardService(env.url, clock=lambda: env.clock.now).home_dashboard(subject)
+    weeks = dashboard.operations.delivered_by_week
+    assert len(weeks) == 8
+    assert weeks[-1].week_start == date(2026, 10, 26)
+    assert (weeks[-1].delivered_kg, weeks[-1].delivered_count) == (10, 1)
+    assert all(week.delivered_count == 0 for week in weeks[:-1])
 
 
 def accepted_pickup(env):

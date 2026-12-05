@@ -5,6 +5,8 @@ import { IntakeApiError } from '../../api/intake';
 import { Button } from '../../components/Button';
 import { ActionError } from '../../components/Workspace';
 import { useCommand } from '../../hooks/useWorkspace';
+import { Plus, Search, ShieldCheck } from 'lucide-react';
+import { RouteMap } from '../../components/RouteMap';
 
 const sameName = (a: string, b: string) =>
   a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -146,7 +148,13 @@ export function OrganizationSetup({
               disabled={!choices?.length}
               onChange={() => setMode('join')}
             />
-            <span>Join an existing organization</span>
+            <span className="mode-icon" aria-hidden="true">
+              <Search size={18} />
+            </span>
+            <span>
+              <strong>Join an existing organization</strong>
+              <small>It’s already on FoodBridge</small>
+            </span>
           </label>
           <label className={`mode-option${mode === 'new' ? ' is-selected' : ''}`}>
             <input
@@ -155,7 +163,13 @@ export function OrganizationSetup({
               checked={mode === 'new'}
               onChange={() => setMode('new')}
             />
-            <span>Add a new organization</span>
+            <span className="mode-icon" aria-hidden="true">
+              <Plus size={18} />
+            </span>
+            <span>
+              <strong>Add a new organization</strong>
+              <small>It isn’t listed yet</small>
+            </span>
           </label>
         </fieldset>
 
@@ -251,6 +265,29 @@ export function OrganizationSetup({
                 />
               </div>
             </div>
+            {Number.isFinite(Number.parseFloat(latitude)) &&
+              Number.isFinite(Number.parseFloat(longitude)) && (
+                <div className="organization-map">
+                  <RouteMap
+                    height={200}
+                    label={`Location preview for ${name.trim() || 'the new organization'}`}
+                    points={[
+                      {
+                        id: 'organization',
+                        latitude: Number.parseFloat(latitude),
+                        longitude: Number.parseFloat(longitude),
+                        kind: 'pickup',
+                        label: name.trim() || 'New organization',
+                        pulse: true,
+                      },
+                    ]}
+                  />
+                </div>
+              )}
+            <p className="organization-note">
+              <ShieldCheck size={16} aria-hidden="true" />
+              New organizations are reviewed by an administrator before anyone gets access.
+            </p>
           </div>
         )}
 

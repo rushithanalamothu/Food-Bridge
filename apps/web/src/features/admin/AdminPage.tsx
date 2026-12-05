@@ -1,18 +1,22 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/Button';
 import { useSession } from '../../components/SessionProvider';
+import { Activity, Building2, LayoutDashboard, ScrollText, ShieldCheck, Users } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { AdminAuditPanel } from './AdminAuditPanel';
+import { AdminOverview } from './AdminOverview';
 import { AdminOrganizationsPanel } from './AdminOrganizationsPanel';
 import { AdminUsersPanel } from './AdminUsersPanel';
 import { SystemHealthPanel } from './SystemHealthPanel';
 import './admin.css';
 
-type AdminTab = 'users' | 'organizations' | 'audit' | 'health';
-const ADMIN_TABS: { id: AdminTab; label: string }[] = [
-  { id: 'users', label: 'Users & Roles' },
-  { id: 'organizations', label: 'Organizations' },
-  { id: 'audit', label: 'Admin Audit Log' },
-  { id: 'health', label: 'System Health' },
+type AdminTab = 'overview' | 'users' | 'organizations' | 'audit' | 'health';
+const ADMIN_TABS: { id: AdminTab; label: string; icon: LucideIcon }[] = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'users', label: 'Users & Roles', icon: Users },
+  { id: 'organizations', label: 'Organizations', icon: Building2 },
+  { id: 'audit', label: 'Admin Audit Log', icon: ScrollText },
+  { id: 'health', label: 'System Health', icon: Activity },
 ];
 const isAdminTab = (value: string | null): value is AdminTab =>
   ADMIN_TABS.some((tab) => tab.id === value);
@@ -23,10 +27,12 @@ const isAdminTab = (value: string | null): value is AdminTab =>
  * The API re-checks the account's administrator flag on every request.
  */
 export function AdminPage() {
-  const { serverLogin, signedIn, platformAdmin, signIn } = useSession();
+  const { serverLogin, signedIn, platformAdmin, signIn, displayName } = useSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const activeTab: AdminTab = isAdminTab(requestedTab) ? requestedTab : 'users';
+  const activeTab: AdminTab = isAdminTab(requestedTab) ? requestedTab : 'overview';
+  const open = (tab: AdminTab) =>
+    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
 
   if (serverLogin && !signedIn) {
     return (
@@ -69,26 +75,41 @@ export function AdminPage() {
           </p>
         </div>
       </div>
-      <div className="admin-tabs" role="tablist" aria-label="Admin console sections">
-        {ADMIN_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            className={`admin-tab${activeTab === tab.id ? ' is-active' : ''}`}
-            onClick={() =>
-              setSearchParams(tab.id === 'users' ? {} : { tab: tab.id }, { replace: true })
-            }
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="admin-console">
+        <aside className="admin-sidebar">
+          <div className="admin-identity">
+            <span className="admin-identity-icon" aria-hidden="true">
+              <ShieldCheck size={18} />
+            </span>
+            <div>
+              <strong>Platform admin</strong>
+              {displayName && <small>{displayName}</small>}
+            </div>
+          </div>
+          <div className="admin-tabs" role="tablist" aria-label="Admin console sections">
+            {ADMIN_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className={`admin-tab${activeTab === tab.id ? ' is-active' : ''}`}
+                onClick={() => open(tab.id)}
+              >
+                <tab.icon size={17} aria-hidden="true" />
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </aside>
+        <div className="admin-main">
+          {activeTab === 'overview' && <AdminOverview open={open} />}
+          {activeTab === 'users' && <AdminUsersPanel />}
+          {activeTab === 'organizations' && <AdminOrganizationsPanel />}
+          {activeTab === 'audit' && <AdminAuditPanel />}
+          {activeTab === 'health' && <SystemHealthPanel />}
+        </div>
       </div>
-      {activeTab === 'users' && <AdminUsersPanel />}
-      {activeTab === 'organizations' && <AdminOrganizationsPanel />}
-      {activeTab === 'audit' && <AdminAuditPanel />}
-      {activeTab === 'health' && <SystemHealthPanel />}
     </section>
   );
 }

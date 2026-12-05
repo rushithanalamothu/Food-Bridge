@@ -1,5 +1,6 @@
 """Versioned workflow commands and read models. No infrastructure dependencies."""
 
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -290,6 +291,14 @@ class DriverDashboardSummary(Contract):
     active_pickups: list[PickupRead] = Field(default_factory=list)
 
 
+class WeeklyDelivery(Contract):
+    """Delivered food for one UTC week starting on Monday."""
+
+    week_start: date
+    delivered_kg: float = Field(ge=0)
+    delivered_count: int = Field(ge=0)
+
+
 class OperationsDashboardSummary(Contract):
     total_organizations: int = Field(ge=0)
     active_organizations: int = Field(ge=0)
@@ -298,6 +307,8 @@ class OperationsDashboardSummary(Contract):
     open_failures_count: int = Field(ge=0)
     active_donations_count: int = Field(ge=0)
     delivered_kg: float = Field(ge=0)
+    # Oldest first; the last entry is the current, partial week.
+    delivered_by_week: list[WeeklyDelivery] = Field(default_factory=list)
 
 
 class HomeDashboardRead(Contract):

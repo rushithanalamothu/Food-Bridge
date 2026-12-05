@@ -1,0 +1,149 @@
+/* Operations layout: a dispatch view with the map beside the queue of work needing a fix. */
+.ops-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 6px;
+}
+.ops-grid > .panel {
+  min-width: 0;
+}
+.ops-map .route-map {
+  border-radius: 14px;
+}
+.ops-attention-help {
+  margin: 0 0 12px;
+  font-size: 0.8125rem;
+}
+.attention-list {
+  display: grid;
+  gap: 10px;
+}
+.attention-card {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #f5c8c3;
+  border-radius: 16px;
+  background: #fffbfa;
+}
+.attention-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.attention-body {
+  flex: 1;
+  min-width: 0;
+}
+.attention-body h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.attention-body p {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+}
+.attention-body .actions {
+  margin-top: 10px;
+}
+.audit-panel {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.audit-panel h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.audit-panel h3 {
+  margin: 10px 0 2px;
+  font-size: 0.875rem;
+}
+.audit-panel p {
+  margin: 4px 0;
+  font-size: 0.8125rem;
+}
+
+.status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.status-strip li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+.status-strip .board-count {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.board-list .list-row .row-side {
+  flex-direction: row;
+  align-items: center;
+}
+
+.ops-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 26px;
+}
+.ops-bottom h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 1.0625rem;
+}
+.ops-bottom h2 svg {
+  color: var(--color-primary);
+}
+.ops-bottom .activity-list {
+  margin-top: 12px;
+}
+.count-rows {
+  margin: 12px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+.count-rows > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.875rem;
+}
+.count-rows > div:first-child {
+  border-top: 0;
+}
+.count-rows dd {
+  margin: 0;
+  font-weight: 800;
+}
+@media (max-width: 1100px) {
+  .ops-grid,
+  .ops-bottom {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .board-list .list-row .row-side {
+    justify-content: space-between;
+  }
+}

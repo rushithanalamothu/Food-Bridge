@@ -13,7 +13,8 @@ import type {
 } from '../api/generated/workflow';
 import { clearWorkspaceCache } from '../hooks/useWorkspace';
 import { Notice } from './Workspace';
-import { WorkspaceIcon } from './WorkspaceIcon';
+import { Avatar, WorkspaceIcon } from './WorkspaceIcon';
+import { Building2, ChevronDown } from 'lucide-react';
 import { WorkspaceWelcome } from './WorkspaceWelcome';
 
 const env = import.meta.env;
@@ -486,9 +487,11 @@ export function HeaderAccountControls() {
     welcome,
     authRedirect,
     signingOut,
+    select,
     setSelect,
     signIn,
     signOut,
+    displayName,
   } = useContext(SessionContext);
   const matchingSessionOrg = role ? sessionMemberships.filter((item) => item.role === role) : [];
   const orgName =
@@ -500,11 +503,33 @@ export function HeaderAccountControls() {
     (signedIn ? accountOrganization?.name : undefined);
   return (
     <div className="header-actions">
-      {orgName && <span className="header-org">{orgName}</span>}
-      {role && choices.length > 1 && (
-        <Button variant="ghost" onClick={() => setSelect((v) => !v)}>
-          Choose organization
+      {role && choices.length > 1 ? (
+        // One control for "which organization" keeps the header from crowding the workspace nav.
+        <Button
+          variant="secondary"
+          className="header-org-switch"
+          aria-expanded={select}
+          title={orgName ? `Choose organization (current: ${orgName})` : undefined}
+          onClick={() => setSelect((v) => !v)}
+        >
+          <Building2 size={15} aria-hidden="true" />
+          {orgName ? (
+            <>
+              <span className="sr-only">Choose organization: </span>
+              <span className="header-org-name">{orgName}</span>
+            </>
+          ) : (
+            <span className="header-org-name">Choose organization</span>
+          )}
+          <ChevronDown size={15} aria-hidden="true" />
         </Button>
+      ) : (
+        orgName && (
+          <span className="header-org">
+            <Building2 size={15} aria-hidden="true" />
+            {orgName}
+          </span>
+        )
       )}
       {(serverLogin || manager) && !signedIn && !welcome && (
         <Button
@@ -526,9 +551,16 @@ export function HeaderAccountControls() {
         </Button>
       )}
       {signedIn && (
-        <Button variant="secondary" busy={signingOut} onClick={() => void signOut()}>
-          Sign out
-        </Button>
+        <>
+          {displayName && (
+            <span title={displayName}>
+              <Avatar name={displayName} />
+            </span>
+          )}
+          <Button variant="secondary" busy={signingOut} onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        </>
       )}
     </div>
   );

@@ -12,6 +12,7 @@ import { DriverPage } from './features/driver/DriverPage';
 import { HomePage } from './features/home/HomePage';
 import { OperationsPage } from './features/operations/OperationsPage';
 import { AdminPage } from './features/admin/AdminPage';
+import { BrandMark } from './components/WorkspaceIcon';
 
 export function App() {
   const { pathname } = useLocation();
@@ -30,8 +31,8 @@ export function App() {
         </a>
         <header className="app-header">
           <NavLink to="/" className="wordmark" aria-label="FoodBridge home">
-            food<span>bridge</span>
-            <span className="brand-dot">●</span>
+            <BrandMark size={34} />
+            foodbridge
           </NavLink>
           <WorkspaceNav />
           <HeaderAccountControls />

@@ -17,6 +17,7 @@ import {
   Notice,
   formatTime,
 } from '../../components/Workspace';
+import { Avatar } from '../../components/WorkspaceIcon';
 import { getCachedPanel, setCachedPanel, useCommand } from '../../hooks/useWorkspace';
 
 const ROLES: Role[] = ['donor', 'recipient', 'driver', 'operator'];
@@ -217,7 +218,10 @@ export function AdminUsersPanel() {
           return (
             <article className="card admin-card" key={user.id}>
               <div className="card-heading">
-                <h3>{user.display_name}</h3>
+                <div className="admin-card-who">
+                  <Avatar name={user.display_name} size={36} />
+                  <h3>{user.display_name}</h3>
+                </div>
                 <div className="badge-row">
                   <span
                     className={`status-badge ${user.active ? 'status-delivered' : 'status-cancelled'}`}
