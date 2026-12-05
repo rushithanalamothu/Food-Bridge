@@ -75,3 +75,15 @@ seed-matching-demo:
 
 smoke-matching:
 	uv run python -m scripts.smoke_matching
+
+# Isolated release stack (Keycloak login). Applies every private deploy/runtime/compose.*.yml
+# override and mirrors its SMTP account into Keycloak. release-down keeps volumes.
+.PHONY: release-up release-down release-status
+release-up:
+	bash scripts/release_stack.sh up
+
+release-down:
+	bash scripts/release_stack.sh down
+
+release-status:
+	bash scripts/release_stack.sh status

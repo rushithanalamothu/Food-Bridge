@@ -66,9 +66,11 @@ The additive DTOs come from canonical Python models and regenerated schema/TypeS
 The overrides use their own Compose project, volumes, ports and session-cookie name; they do not overwrite `.env` or the ordinary demo database. Start Docker and run from the repository root:
 
 ```sh
-FOODBRIDGE_BACKEND_IMAGE=foodbridge-backend:release-local docker compose -p foodbridge-release -f compose.yaml -f compose.release-local.yml up --build -d
+make release-up
 FOODBRIDGE_BACKEND_IMAGE=foodbridge-backend:release-local docker compose -p foodbridge-release -f compose.yaml -f compose.release-local.yml exec -T api uv run --no-sync python scripts/seed_release_demo.py
 ```
+
+`make release-up` ([release_stack.sh](../../scripts/release_stack.sh)) applies every private, gitignored `deploy/runtime/compose.*.yml` override. When one sets a real `FOODBRIDGE_SMTP_HOST`, the script also writes that account into the Keycloak realm, so verification and password-reset emails use it after every restart, including restarts after a fresh Keycloak volume. Without an override, all mail stays in Mailpit. `make release-down` stops the stack and keeps its volumes. `make release-status` shows the overrides and email host in use. Start the stack through these targets rather than a hand-written `docker compose` command, which silently drops the private override.
 
 Open <http://localhost:55173>. Sign in as `tej-demo` with password `FoodBridge-Local-Only-1` for the member workspaces, or as `platform-admin` with password `FoodBridge-Admin-Local-1` for the Admin console. These are explicitly synthetic local-only credentials, never imported by the production configuration generator. The local Keycloak administration page is <http://localhost:55173/identity/admin/>; its bootstrap user is `local-admin` with password `foodbridge-local-only`. The test inbox is <http://localhost:55173/test-inbox/>. Every permitted SMTP destination ends in `example.test`, so no public recipient receives a message.
 
