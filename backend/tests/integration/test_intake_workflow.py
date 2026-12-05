@@ -1,5 +1,6 @@
 """Real PostgreSQL transactions: authenticated owner scope, retries, race and broker recovery."""
 
+import base64
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -23,11 +24,13 @@ from foodbridge.auth.identity import current_donor
 from foodbridge.db.models import (
     Donation,
     DonationDraft,
+    DonationPhoto,
     IdempotencyRecord,
     IntakeEvaluation,
     Membership,
     Organization,
     OutboxEvent,
+    PhotoBlob,
     StatusHistory,
     User,
 )
@@ -38,6 +41,10 @@ from foodbridge.domain.intake import DonationSubmit
 from foodbridge.settings import Settings
 
 NOW = datetime(2026, 10, 30, 22, tzinfo=UTC)
+# A valid 1x1 PNG; the API detects the type from these bytes.
+PHOTO = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
 ROOT = Path(__file__).resolve().parents[3]
 pytestmark = [
     pytest.mark.integration,
@@ -127,12 +134,27 @@ def workspace(isolated_database):
         session.execute(
             delete(IntakeEvaluation).where(IntakeEvaluation.donor_organization_id == org_id)
         )
+        photo_keys = select(DonationPhoto.storage_key).where(
+            DonationPhoto.donor_organization_id == org_id
+        )
+        session.execute(delete(PhotoBlob).where(PhotoBlob.key.in_(photo_keys)))
+        session.execute(delete(DonationPhoto).where(DonationPhoto.donor_organization_id == org_id))
         session.execute(delete(Donation).where(Donation.donor_organization_id == org_id))
         session.execute(delete(DonationDraft).where(DonationDraft.donor_organization_id == org_id))
         session.execute(delete(IdempotencyRecord).where(IdempotencyRecord.actor_id == user_id))
         session.execute(delete(Membership).where(Membership.user_id == user_id))
         session.execute(delete(User).where(User.id == user_id))
         session.execute(delete(Organization).where(Organization.id == org_id))
+
+
+def attach_photo(client, draft_id, data=PHOTO):
+    result = client.post(
+        f"/api/v1/donation-drafts/{draft_id}/photos",
+        content=data,
+        headers={"Content-Type": "image/png"},
+    )
+    assert result.status_code == 201, result.text
+    return result.json()["id"]
 
 
 def create_request(client, actor):
@@ -154,6 +176,7 @@ def create_request(client, actor):
         "expected_draft_version": draft["version"],
         "confirmed": True,
         "donation": example,
+        "photo_ids": [attach_photo(client, draft["id"])],
     }
 
 
@@ -320,6 +343,7 @@ def test_packaging_is_preserved_and_draft_replay_does_not_call_model(workspace, 
         "expected_draft_version": 1,
         "confirmed": True,
         "donation": example,
+        "photo_ids": [attach_photo(client, first.json()["id"])],
     }
     posted = client.post(
         "/api/v1/donations", headers={"Idempotency-Key": str(uuid4())}, json=command_body
@@ -497,3 +521,76 @@ def test_pre_packaging_idempotency_receipt_still_replays(workspace):
     body["donation"]["packaging_type"] = "boxed"
     with pytest.raises(AppError, match="different details"):
         service.submit(actor, DonationSubmit.model_validate(body), key, uuid4())
+
+
+def test_donation_requires_a_photo_and_links_exactly_the_confirmed_photos(workspace):
+    client, actor, service, _ = workspace
+    body = create_request(client, actor)
+    draft_id, first_photo = body["draft_id"], body["photo_ids"][0]
+    key = {"Idempotency-Key": str(uuid4())}
+
+    no_photos = {**body, "photo_ids": []}
+    rejected = client.post("/api/v1/donations", headers=key, json=no_photos)
+    assert rejected.status_code == 422
+    assert rejected.json()["code"] == "photo_required"
+
+    # Same bytes are de-duplicated; a second distinct photo must be confirmed too.
+    assert attach_photo(client, draft_id) == first_photo
+    second_photo = attach_photo(client, draft_id, PHOTO + b"\x00")
+    draft = client.get(f"/api/v1/donation-drafts/{draft_id}").json()
+    assert {photo["id"] for photo in draft["photos"]} == {first_photo, second_photo}
+    stale = client.post("/api/v1/donations", headers={"Idempotency-Key": str(uuid4())}, json=body)
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "photos_changed"
+
+    removed = client.delete(f"/api/v1/donation-drafts/{draft_id}/photos/{second_photo}")
+    assert removed.status_code == 204
+    posted = client.post("/api/v1/donations", headers=key, json=body)
+    assert posted.status_code == 202, posted.text
+    assert [photo["id"] for photo in posted.json()["photos"]] == [first_photo]
+    identifier = posted.json()["donation"]["id"]
+    assert client.get(f"/api/v1/donations/{identifier}").json()["photos"][0]["id"] == first_photo
+    listed = client.get("/api/v1/donations").json()["items"][0]
+    assert listed["photos"][0]["content_type"] == "image/png"
+
+    image = client.get(f"/api/v1/donation-photos/{first_photo}")
+    assert image.status_code == 200
+    assert image.content == PHOTO
+    assert image.headers["content-type"] == "image/png"
+    assert image.headers["x-content-type-options"] == "nosniff"
+
+    # A posted draft's photos are frozen.
+    closed = client.post(
+        f"/api/v1/donation-drafts/{draft_id}/photos",
+        content=PHOTO + b"\x01",
+        headers={"Content-Type": "image/png"},
+    )
+    assert closed.status_code == 409
+    assert client.delete(
+        f"/api/v1/donation-drafts/{draft_id}/photos/{first_photo}"
+    ).status_code == (409)
+
+
+def test_photo_uploads_are_validated_limited_and_owner_scoped(workspace):
+    client, actor, service, settings = workspace
+    body = create_request(client, actor)
+    draft_id = body["draft_id"]
+    upload = f"/api/v1/donation-drafts/{draft_id}/photos"
+
+    svg = client.post(upload, content=b"<svg/>", headers={"Content-Type": "image/png"})
+    assert svg.status_code == 415
+    assert client.post(upload, content=b"").status_code == 422
+    big = PHOTO + b"\x00" * service.policy.max_photo_bytes
+    assert client.post(upload, content=big).status_code == 413
+
+    for index in range(service.policy.max_photos - 1):
+        attach_photo(client, draft_id, PHOTO + bytes([index + 1]))
+    over = client.post(upload, content=PHOTO + b"\xff\xff")
+    assert over.status_code == 422
+    assert over.json()["code"] == "too_many_photos"
+
+    other = actor.model_copy(update={"organization_id": uuid4(), "user_id": uuid4()})
+    with pytest.raises(AppError, match="Draft not found"):
+        service.add_photo(other, body["draft_id"], PHOTO + b"\xee", "image/png")
+    with pytest.raises(AppError, match="Photo not found"):
+        service.load_photo(other, body["photo_ids"][0])

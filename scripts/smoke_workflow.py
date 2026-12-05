@@ -10,6 +10,8 @@ import httpx
 from foodbridge.settings import Settings
 
 BASE = "http://127.0.0.1:8000/api/v1"
+# Synthetic PNG bytes; the API checks the image signature.
+PHOTO = bytes.fromhex("89504e470d0a1a0a") + b"synthetic-smoke-photo"
 
 
 def wait_for(callback, predicate, timeout=45):
@@ -41,6 +43,15 @@ def run():
             response.raise_for_status()
             return response.json()
 
+        def attach_photo(draft_id):
+            response = client.post(
+                BASE + f"/donation-drafts/{draft_id}/photos",
+                content=PHOTO,
+                headers={"X-FoodBridge-Role": "donor", "Content-Type": "image/png"},
+            )
+            response.raise_for_status()
+            return response.json()["id"]
+
         wait_for(lambda: client.get(BASE + "/health/ready").status_code, lambda code: code == 200)
         identity = request("GET", "/me")
         now = datetime.now(UTC)
@@ -71,6 +82,7 @@ def run():
             "POST",
             "/donations",
             body={
+                "photo_ids": [attach_photo(draft["id"])],
                 "draft_id": draft["id"],
                 "expected_draft_version": draft["version"],
                 "confirmed": True,

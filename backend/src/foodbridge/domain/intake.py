@@ -40,6 +40,7 @@ RequiredField = Literal[
 ]
 
 NonNegativeNumber = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+PhotoType = Literal["image/jpeg", "image/png", "image/webp"]
 
 
 class IntakePolicy(Contract):
@@ -55,11 +56,17 @@ class IntakePolicy(Contract):
         default_factory=lambda: ["kg", "g", "lb", "meal", "serving", "box"], min_length=1
     )
     required_fields: list[RequiredField] = Field(default_factory=lambda: list(SAFETY_FIELDS))
+    # Every donation must show the food; the minimum cannot be configured below one.
+    min_photos: int = Field(default=1, ge=1, le=12)
+    max_photos: int = Field(default=6, ge=1, le=12)
+    max_photo_bytes: int = Field(default=5_000_000, ge=10_000, le=15_000_000)
 
     @model_validator(mode="after")
     def ordered_windows(self) -> Self:
         if not self.critical_window_s <= self.high_window_s <= self.urgency_horizon_s:
             raise ValueError("urgency windows must be in increasing order")
+        if self.min_photos > self.max_photos:
+            raise ValueError("min_photos cannot exceed max_photos")
         if not set(SAFETY_FIELDS) <= set(self.required_fields):
             raise ValueError("required_fields cannot disable mandatory safety fields")
         return self
@@ -95,6 +102,15 @@ class ExtractionResult(Contract):
     issues: list[ReviewIssue] = Field(default_factory=list)
 
 
+class PhotoRead(Contract):
+    """Metadata for a donor-uploaded food photo; bytes are served by the photo endpoint."""
+
+    id: UUID
+    content_type: PhotoType
+    size_bytes: int = Field(gt=0)
+    created_at: AwareDatetime
+
+
 class DraftCreate(Contract):
     description: str = Field(min_length=1, max_length=4000)
     pickup_location: Location
@@ -108,6 +124,7 @@ class DraftRead(DraftCreate):
     extraction: ExtractionResult
     created_at: AwareDatetime
     donation_id: UUID | None = None
+    photos: list[PhotoRead] = Field(default_factory=list)
 
 
 class DonationSubmit(Contract):
@@ -115,6 +132,10 @@ class DonationSubmit(Contract):
     expected_draft_version: int = Field(ge=1)
     confirmed: Literal[True]
     donation: DonationInput
+    photo_ids: list[UUID] = Field(
+        default_factory=list,
+        description="Exactly the draft's current photos; between the policy minimum and maximum.",
+    )
 
 
 class UrgencyAssessment(Contract):
@@ -130,6 +151,7 @@ class IntakeDonationRead(Contract):
     donation: DonationRead
     urgency: UrgencyAssessment
     handoff: Literal["awaiting_orchestrator"] = "awaiting_orchestrator"
+    photos: list[PhotoRead] = Field(default_factory=list)
 
 
 class DonationPage(Contract):
@@ -237,3 +259,4 @@ class IntakeContracts(Contract):
     evaluation: EvaluationRead
     handoff: IntakeHandoff
     policy: IntakePolicy
+    photo: PhotoRead

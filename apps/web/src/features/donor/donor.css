@@ -295,6 +295,111 @@
 .eligibility-demo h3 {
   margin-top: 0;
 }
+/* Donor photos: picker grid, summary hero, row thumbnails and the posted gallery. */
+.photo-grid,
+.photo-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.photo-cell,
+.photo-gallery li {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--color-surface-soft);
+}
+.photo-cell img,
+.photo-gallery img,
+.photo-loading,
+.photo-missing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-missing {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.photo-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #000000a6;
+  color: #ffffff;
+  cursor: pointer;
+}
+.photo-remove:focus-visible,
+.photo-add:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+.photo-remove:disabled,
+.photo-add:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.photo-add {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.photo-add:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.photo-rule {
+  margin: 10px 0 0;
+}
+.photo-rule.is-missing,
+.summary-missing {
+  color: var(--color-danger);
+}
+.photo-gallery {
+  margin: 0 0 22px;
+}
+.summary-photo {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  background: var(--color-surface-soft);
+}
+.row-photo {
+  display: block;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  object-fit: cover;
+  background: var(--color-surface-soft);
+}
 @media (max-width: 960px) {
   .send-banner,
   .donor-columns,

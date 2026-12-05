@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MapPin, OctagonAlert, Sparkles } from 'lucide-react';
 import { FoodTile } from '../../components/WorkspaceIcon';
 import { StepTracker, donationSteps } from '../../components/Delivery';
+import { DonationPhotoPicker, PhotoGallery, PhotoImage, copyPhotos } from './DonationPhotos';
 import type { FormEvent } from 'react';
 import type {
   DonationInput,
@@ -27,6 +28,7 @@ import type {
   IntakeDonationRead,
   EvaluationRead,
   IntakePolicy,
+  PhotoRead,
 } from '../../api/generated/intake';
 import {
   createDraft,
@@ -110,7 +112,11 @@ function RecentDonations({
         <div className="row-list">
           {recent.map((item) => (
             <div className="recent-donation list-row" key={item.donation.id}>
-              <FoodTile category={item.donation.category} />
+              {item.photos?.length ? (
+                <PhotoImage id={item.photos[0].id} alt="" className="row-photo" />
+              ) : (
+                <FoodTile category={item.donation.category} />
+              )}
               <div className="row-main">
                 <Button type="button" variant="ghost" onClick={() => onSelect(item)}>
                   {item.donation.food_name}
@@ -180,6 +186,9 @@ export function DonorPage() {
   const [summary, setSummary] = useState<ReviewSummary>(EMPTY_SUMMARY);
   const [evaluation, setEvaluation] = useState<EvaluationRead>();
   const [polling, setPolling] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  // Photos to move onto the next draft after the donor edits the description.
+  const carriedPhotos = useRef<PhotoRead[]>([]);
   const [pollRun, setPollRun] = useState(0);
   const draftKey = useRef(crypto.randomUUID());
   const submitKey = useRef(crypto.randomUUID());
@@ -357,10 +366,19 @@ export function DonorPage() {
     setError('');
     setBusy(true);
     try {
-      const value = await createDraft(
+      let value = await createDraft(
         { description, pickup_location: identity.pickup_location },
         draftKey.current,
       );
+      const carried = carriedPhotos.current;
+      carriedPhotos.current = [];
+      if (carried.length && !value.photos?.length) {
+        try {
+          value = { ...value, photos: await copyPhotos(value.id, carried) };
+        } catch {
+          setNotice('Your photos could not be carried over. Please add them again.');
+        }
+      }
       setDraft(value);
       sessionStorage.setItem('foodbridge:draft:' + identity.organization_id, value.id);
       setReviewed(false);
@@ -376,6 +394,15 @@ export function DonorPage() {
     if (!identity || !draft || !reviewed) return;
     stopDraftRecovery();
     setError('');
+    const photos = draft.photos ?? [];
+    if (photos.length < minPhotos) {
+      setError(
+        minPhotos === 1
+          ? 'Add at least one photo of the food before posting.'
+          : `Add at least ${minPhotos} photos of the food before posting.`,
+      );
+      return;
+    }
     try {
       const values = new FormData(event.currentTarget);
       const text = (key: string) => String(values.get(key) ?? '').trim();
@@ -415,7 +442,13 @@ export function DonorPage() {
       setError('');
       try {
         const value = await submitDonation(
-          { draft_id: draft.id, expected_draft_version: draft.version, confirmed: true, donation },
+          {
+            draft_id: draft.id,
+            expected_draft_version: draft.version,
+            confirmed: true,
+            donation,
+            photo_ids: photos.map((photo) => photo.id),
+          },
           submitKey.current,
         );
         selectDonation(value);
@@ -482,6 +515,7 @@ export function DonorPage() {
     setPosted(undefined);
     setEvaluation(undefined);
     setDescription('');
+    carriedPhotos.current = [];
     draftKey.current = crypto.randomUUID();
     submitKey.current = crypto.randomUUID();
     evaluationKey.current = crypto.randomUUID();
@@ -490,6 +524,17 @@ export function DonorPage() {
     if (identity) sessionStorage.removeItem('foodbridge:draft:' + identity.organization_id);
   }
 
+  /** Photos are part of what the donor confirms, so a change needs a fresh confirmation. */
+  function changePhotos(photos: PhotoRead[]) {
+    setDraft((current) => (current ? { ...current, photos } : current));
+    setReviewed(false);
+    submitKey.current = crypto.randomUUID();
+  }
+
+  const minPhotos = policy?.min_photos ?? 1;
+  const maxPhotos = policy?.max_photos ?? 6;
+  const draftPhotos = draft?.photos ?? [];
+  const photosMissing = draftPhotos.length < minPhotos;
   const fields = draft?.extraction.fields;
   const timezone = draft?.pickup_location.timezone ?? 'America/Los_Angeles';
   const inProgress = recent.filter((item) =>
@@ -640,6 +685,7 @@ export function DonorPage() {
                       disabled={busy}
                       onClick={() => {
                         stopDraftRecovery();
+                        carriedPhotos.current = draft.photos ?? [];
                         setDraft(undefined);
                         draftKey.current = crypto.randomUUID();
                       }}
@@ -772,9 +818,27 @@ export function DonorPage() {
                     placeholder="vegetarian"
                   />
                 </div>
+                <div className="checkout-step">
+                  <h2>
+                    <span className="step-number">3</span>Add photos of the food
+                  </h2>
+                  <p className="form-hint">
+                    Required. Show the food and its packaging so the recipient knows what is coming.
+                    Photos are only shared through FoodBridge.
+                  </p>
+                  <DonationPhotoPicker
+                    draftId={draft.id}
+                    photos={draftPhotos}
+                    min={minPhotos}
+                    max={maxPhotos}
+                    disabled={busy}
+                    onChange={changePhotos}
+                    onBusyChange={setPhotoBusy}
+                  />
+                </div>
                 <div className="checkout-step is-safety">
                   <h2>
-                    <span className="step-number">3</span>Confirm food safety
+                    <span className="step-number">4</span>Confirm food safety
                   </h2>
                   <p className="form-hint">
                     Only you know this. FoodBridge never guesses allergens or how long food is safe.
@@ -807,7 +871,7 @@ export function DonorPage() {
                 </div>
                 <div className="checkout-step">
                   <h2>
-                    <span className="step-number">4</span>Pickup
+                    <span className="step-number">5</span>Pickup
                   </h2>
                   <p className="form-hint">
                     Times use the pickup location timezone: {draft.pickup_location.timezone}.
@@ -867,7 +931,11 @@ export function DonorPage() {
           <aside className="donor-aside">
             {draft ? (
               <div className="order-summary">
-                <FoodTile category={summary.category || undefined} large />
+                {draftPhotos.length ? (
+                  <PhotoImage id={draftPhotos[0].id} alt="" className="summary-photo" />
+                ) : (
+                  <FoodTile category={summary.category || undefined} large />
+                )}
                 <div className="order-summary-body">
                   <h2>{summary.food_name || 'Your donation'}</h2>
                   <p className="muted">
@@ -906,6 +974,14 @@ export function DonorPage() {
                         {summary.safe_use_by ? shortTime(summary.safe_use_by) : 'Confirm a time'}
                       </dd>
                     </div>
+                    <div>
+                      <dt>Photos</dt>
+                      <dd className={photosMissing ? 'summary-missing' : undefined}>
+                        {photosMissing
+                          ? `Add at least ${minPhotos}`
+                          : `${draftPhotos.length} added`}
+                      </dd>
+                    </div>
                   </dl>
                   <label className="confirmation">
                     <input
@@ -918,8 +994,8 @@ export function DonorPage() {
                       }}
                       required
                     />
-                    I checked the quantities, allergens, storage and all times. These are the
-                    details I confirm.
+                    I checked the photos, quantities, allergens, storage and all times. These are
+                    the details I confirm.
                   </label>
                   <Button
                     type="submit"
@@ -927,10 +1003,15 @@ export function DonorPage() {
                     size="large"
                     className="order-submit"
                     busy={busy}
-                    disabled={!reviewed}
+                    disabled={!reviewed || photoBusy || photosMissing}
                   >
                     {busy ? 'Posting…' : 'Confirm and post donation'}
                   </Button>
+                  {photosMissing && (
+                    <p className="form-hint order-footnote summary-missing">
+                      Add at least {minPhotos} photo{minPhotos === 1 ? '' : 's'} to post.
+                    </p>
+                  )}
                   <p className="form-hint order-footnote">
                     Free · you can cancel any time before pickup.
                   </p>
@@ -967,7 +1048,11 @@ export function DonorPage() {
         <div className="posted-layout">
           <div className="donor-sheet posted-donation" aria-live="polite">
             <div className="posted-head">
-              <FoodTile category={posted.donation.category} />
+              {posted.photos?.length ? (
+                <PhotoImage id={posted.photos[0].id} alt="" className="row-photo" />
+              ) : (
+                <FoodTile category={posted.donation.category} />
+              )}
               <div>
                 <h2>{posted.donation.food_name}</h2>
                 <p>
@@ -977,6 +1062,10 @@ export function DonorPage() {
               </div>
               <StatusBadge status={posted.donation.status} />
             </div>
+            <PhotoGallery
+              photos={posted.photos ?? []}
+              label={`Photos of ${posted.donation.food_name}`}
+            />
             <StepTracker
               steps={donationSteps(posted.donation.status)}
               label={`Progress for ${posted.donation.food_name}`}

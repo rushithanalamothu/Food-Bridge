@@ -516,7 +516,7 @@ dd {
 .activity-list span {
   color: var(--color-muted);
 }
-/* Food thumbnails: a category tile stands in for a photo the platform does not collect. */
+/* Food thumbnails: a category tile stands in where no donor photo is shown. */
 .food-tile {
   display: grid;
   place-items: center;

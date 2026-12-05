@@ -22,6 +22,8 @@ Status: the intake migration implements users/organizations/memberships, drafts,
 | `drivers` | user unique, available window, vehicle kg capacity, allowed storage, version | Tej |
 | `donation_drafts` | donor org, raw text, proposed fields, missing fields, provenance, version, status | Mokshith |
 | `donations` | donor org, confirmed fields, pickup/safe-use times, status, version, matching_round | Mokshith + Tej |
+| `donation_photos` | draft, donation (set at confirmation), donor org, storage key, detected type, size, sha256 (unique per draft) | Mokshith |
+| `photo_blobs` | storage key, bytes; used only by the PostgreSQL photo store (an object store replaces it) | Mokshith |
 | `eligibility_results` | donation + round + recipient + policy version, pass/fail, reason codes, input versions | Mokshith |
 | `matches` | donation, recipient, round, input versions, route/features, config/model versions, status, expiry | Rushitha |
 | `reservations` | donation, match, recipient, allocated_kg/storage, status, released_at, version | Tej |

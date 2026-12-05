@@ -39,6 +39,11 @@ export type DonationStatus =
 export type Storage = 'ambient' | 'chilled' | 'frozen';
 export type Version = number;
 export type Handoff = 'awaiting_orchestrator';
+export type ContentType = 'image/jpeg' | 'image/png' | 'image/webp';
+export type CreatedAt1 = string;
+export type Id1 = string;
+export type SizeBytes = number;
+export type Photos = PhotoRead[];
 export type Basis = 'confirmed_deadline';
 export type DeadlineAt = string;
 export type PolicyVersion = string;
@@ -47,7 +52,7 @@ export type Score = number;
 export type SecondsRemaining = number;
 export type Items = IntakeDonationRead[];
 export type NextCursor = string | null;
-export type CreatedAt1 = string;
+export type CreatedAt2 = string;
 export type Description1 = string;
 export type DonationId = string | null;
 export type DonorOrganizationId1 = string;
@@ -70,14 +75,15 @@ export type Model = string | null;
 export type PromptVersion = string;
 export type Provider = 'rules' | 'openai' | 'gemini' | 'anthropic' | 'openai_compatible';
 export type RequestId = string | null;
-export type Id1 = string;
+export type Id2 = string;
+export type Photos1 = PhotoRead[];
 export type Status = 'review_required' | 'confirmed';
 export type Version1 = number;
 export type Description2 = string;
 export type ActiveAndVerified = boolean;
 export type Available = boolean;
 export type CapacityKg = number;
-export type Id2 = string;
+export type Id3 = string;
 /**
  * @minItems 1
  */
@@ -133,7 +139,7 @@ export type PolicyVersion1 = string;
 export type Synthetic1 = boolean;
 export type DonationId3 = string;
 export type FailureCode = string | null;
-export type Id3 = string;
+export type Id4 = string;
 export type Status1 = 'pending' | 'completed' | 'stale' | 'failed';
 export type Synthetic2 = boolean;
 export type EligibleCandidates = EligibilityCandidate[];
@@ -154,6 +160,9 @@ export type CriticalWindowS = number;
 export type HandlingBufferS = number;
 export type HighWindowS = number;
 export type MaxDescriptionLength = number;
+export type MaxPhotoBytes = number;
+export type MaxPhotos = number;
+export type MinPhotos = number;
 export type RequiredFields = (
   | 'food_name'
   | 'category'
@@ -186,6 +195,10 @@ export type SafeUseBy2 = string;
 export type Storage2 = 'ambient' | 'chilled' | 'frozen';
 export type DraftId = string;
 export type ExpectedDraftVersion = number;
+/**
+ * Exactly the draft's current photos; between the policy minimum and maximum.
+ */
+export type PhotoIds = string[];
 
 export interface IntakeContracts {
   donation: IntakeDonationRead;
@@ -198,12 +211,14 @@ export interface IntakeContracts {
   extraction: ExtractionResult;
   handoff: IntakeHandoff;
   identity: DonorIdentity;
+  photo: PhotoRead;
   policy: IntakePolicy;
   submission: DonationSubmit;
 }
 export interface IntakeDonationRead {
   donation: DonationRead;
   handoff?: Handoff;
+  photos?: Photos;
   urgency: UrgencyAssessment;
 }
 export interface DonationRead {
@@ -236,6 +251,15 @@ export interface PickupWindow {
   end: End;
   start: Start;
 }
+/**
+ * Metadata for a donor-uploaded food photo; bytes are served by the photo endpoint.
+ */
+export interface PhotoRead {
+  content_type: ContentType;
+  created_at: CreatedAt1;
+  id: Id1;
+  size_bytes: SizeBytes;
+}
 export interface UrgencyAssessment {
   basis?: Basis;
   deadline_at: DeadlineAt;
@@ -249,12 +273,13 @@ export interface DonationPage {
   next_cursor: NextCursor;
 }
 export interface DraftRead {
-  created_at: CreatedAt1;
+  created_at: CreatedAt2;
   description: Description1;
   donation_id?: DonationId;
   donor_organization_id: DonorOrganizationId1;
   extraction: ExtractionResult;
-  id: Id1;
+  id: Id2;
+  photos?: Photos1;
   pickup_location: Location;
   status: Status;
   version: Version1;
@@ -308,7 +333,7 @@ export interface EligibilityCandidate {
 export interface DriverFacts {
   available: Available;
   capacity_kg: CapacityKg;
-  id: Id2;
+  id: Id3;
   storage_types: StorageTypes;
   to_pickup_time_s: ToPickupTimeS;
   window: PickupWindow;
@@ -357,7 +382,7 @@ export interface EligibilityDecision {
 export interface EvaluationRead {
   donation_id: DonationId3;
   failure_code?: FailureCode;
-  id: Id3;
+  id: Id4;
   result?: EligibilityResult | null;
   status: Status1;
   synthetic: Synthetic2;
@@ -385,6 +410,9 @@ export interface IntakePolicy {
   handling_buffer_s?: HandlingBufferS;
   high_window_s?: HighWindowS;
   max_description_length?: MaxDescriptionLength;
+  max_photo_bytes?: MaxPhotoBytes;
+  max_photos?: MaxPhotos;
+  min_photos?: MinPhotos;
   required_fields?: RequiredFields;
   route_max_age_s?: RouteMaxAgeS;
   urgency_horizon_s?: UrgencyHorizonS;
@@ -395,6 +423,7 @@ export interface DonationSubmit {
   donation: DonationInput;
   draft_id: DraftId;
   expected_draft_version: ExpectedDraftVersion;
+  photo_ids?: PhotoIds;
 }
 /**
  * Donor-confirmed data, not unreviewed LLM extraction.

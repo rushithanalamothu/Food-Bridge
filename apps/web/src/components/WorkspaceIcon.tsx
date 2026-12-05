@@ -50,8 +50,8 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
 };
 
 /**
- * A category tile stands in for a food photo. FoodBridge does not collect photos, so the tile
- * never suggests what a specific donation looks like.
+ * A category tile, used where no donor photo is available (older donations, or views that do not
+ * load photos). It never suggests what a specific donation looks like.
  */
 export function FoodTile({ category, large = false }: { category?: string; large?: boolean }) {
   const key = category && category in CATEGORY_ICONS ? category : 'other';
